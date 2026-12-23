@@ -396,7 +396,9 @@ link-local / non-global IPs, userinfo tricks, and non-HTTP schemes, and a
 connect-time `FilteringResolver` (the actual DNS-rebinding boundary, not the
 preflight) re-checks every resolved IP. Redirects are followed manually under the
 `MAX_REDIRECTS` hop cap (`research/http_fetch.py`, shared with the v2 agentic
-tools), re-guarding each `Location`. Per-URL truncation appends a
+tools), re-guarding each `Location`. Certificates are always checked, against the
+system's root list plus certifi's (`build_ssl_context`), so a machine with an outdated
+list can still read a valid page. Per-URL truncation appends a
 `[truncated at N chars — full source at URL]` marker, and the section formatter
 appends `[N additional source(s) omitted — section budget]` when later sections
 are dropped for length. Unfetchable pages (`blocked` / `js_wall`) are retained in
