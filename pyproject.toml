@@ -19,6 +19,7 @@ dependencies = [
     "forecasting-tools==0.2.92",
     "litellm>=1.84.0,<2.0.0", # cap matches forecasting-tools constraint; litellm ships frequent behavior changes
     "aiohttp>=3.12.15",
+    "certifi>=2026.5.20", # current root certificates for research/http_fetch.py
     "yfinance>=0.2.48",
     "fredapi>=0.5.2",
     "google-genai>=1.74.0",

@@ -11,11 +11,13 @@ from __future__ import annotations
 import ipaddress
 import logging
 import socket
+import ssl
 from typing import Any, Callable
 
 import aiohttp
 import aiohttp.abc
 import aiohttp.resolver
+import certifi
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +109,26 @@ BROWSER_HEADERS: dict[str, str] = {
 }
 
 
+def build_ssl_context() -> ssl.SSLContext:
+    """aiohttp's default certificate checks, plus certifi's root certificates.
+
+    aiohttp trusts only the operating system's list, which can be out of date. In the
+    October 2026 MiniBench round, macOS's list lacked a root that a question's resolution
+    source used, so the page was refused and forecasters never saw it. certifi carries
+    Mozilla's current list. It is added to the system's list, not swapped for it, so a root
+    only this machine knows (a company proxy, say) still works. Verification stays on.
+    """
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    context.set_alpn_protocols(("http/1.1",))  # as aiohttp's own default context does
+    return context
+
+
+# Built at import, as aiohttp builds its own: loading certificates reads from disk, which
+# should not happen inside the event loop.
+_SSL_CONTEXT: ssl.SSLContext = build_ssl_context()
+
+
 def build_session(
     *,
     timeout_s: float,
@@ -115,6 +137,8 @@ def build_session(
     resolver: aiohttp.abc.AbstractResolver | None = None,
 ) -> aiohttp.ClientSession:
     """Construct a fresh aiohttp session with total + sock_read timeouts and a connection cap.
+
+    Certificates are checked against :func:`build_ssl_context`'s list.
 
     ``headers=None`` (the default) adds no session-level headers — prediction_market's
     JSON-API calls rely on that; the resolution-source fetcher passes BROWSER_HEADERS.
@@ -126,7 +150,7 @@ def build_session(
     DNS-rebinding TOCTOU.
     """
     timeout = aiohttp.ClientTimeout(total=timeout_s, sock_read=timeout_s)
-    connector_kwargs: dict[str, Any] = {"limit": connector_limit}
+    connector_kwargs: dict[str, Any] = {"limit": connector_limit, "ssl": _SSL_CONTEXT}
     if resolver is not None:
         connector_kwargs["resolver"] = resolver
     connector = aiohttp.TCPConnector(**connector_kwargs)

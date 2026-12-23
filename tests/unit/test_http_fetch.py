@@ -3,6 +3,7 @@
 Covers:
 - `BROWSER_HEADERS` completeness (Safari-like UA + Accept / Accept-Language / Accept-Encoding)
 - `build_session` config plumbing (ClientTimeout total+sock_read, TCPConnector limit, headers, resolver)
+- `build_ssl_context` trusts the system's root certificates plus certifi's, and still verifies
 - `read_body_capped` under/at/over the byte cap (over -> None + WARNING), including
   multi-chunk streaming and mid-stream abort without consuming the remaining stream
 - `FilteringResolver` filters private IPs, raises OSError when everything is filtered,
@@ -15,10 +16,14 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import re
 import socket
+import ssl
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
+import certifi
 import pytest
 from aiohttp.abc import AbstractResolver
 
@@ -26,6 +31,7 @@ from sibyl.research.http_fetch import (
     BROWSER_HEADERS,
     FilteringResolver,
     build_session,
+    build_ssl_context,
     read_body_capped,
 )
 
@@ -145,6 +151,55 @@ class TestBuildSession:
             # a private attribute — we peek at it as the only reliable way to
             # assert wiring without opening a real connection.
             assert getattr(session.connector, "_resolver", None) is resolver
+
+    async def test_session_uses_a_verifying_context_that_holds_certifis_roots(self):
+        async with build_session(timeout_s=5.0) as session:
+            # `_ssl` is private, like `_resolver` above: the only way to see the
+            # connector's trust settings without opening a connection.
+            context = getattr(session.connector, "_ssl", None)
+            assert isinstance(context, ssl.SSLContext)
+            assert context.verify_mode is ssl.CERT_REQUIRED
+            assert context.check_hostname is True
+            assert _roots_in(Path(certifi.where()).read_text()) <= _trusted_roots(context)
+
+
+def _roots_in(pem: str) -> set[bytes]:
+    blocks = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pem, flags=re.DOTALL)
+    return {ssl.PEM_cert_to_DER_cert(block) for block in blocks}
+
+
+def _trusted_roots(context: ssl.SSLContext) -> set[bytes]:
+    return set(context.get_ca_certs(binary_form=True))
+
+
+class TestBuildSslContext:
+    @pytest.fixture
+    def system_roots(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        """Point OpenSSL's system list at a file the test controls. Starts empty."""
+        system_file = tmp_path / "system.pem"
+        system_file.write_text("")
+        empty_dir = tmp_path / "certs"
+        empty_dir.mkdir()
+        monkeypatch.setenv("SSL_CERT_FILE", str(system_file))
+        monkeypatch.setenv("SSL_CERT_DIR", str(empty_dir))
+        return system_file
+
+    def test_an_outdated_system_list_still_gets_certifis_roots(self, system_roots: Path):
+        # The 2026-10-19 failure: macOS's list lacked a current root, so the page
+        # that resolves the question was refused as untrusted.
+        assert _trusted_roots(ssl.create_default_context()) == set()
+
+        assert _trusted_roots(build_ssl_context()) == _roots_in(Path(certifi.where()).read_text())
+
+    def test_system_roots_are_kept(self, system_roots: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        # A root only the operator's machine knows (a company proxy, say) must keep working.
+        system_root, certifi_root = sorted(_roots_in(Path(certifi.where()).read_text()))[:2]
+        system_roots.write_text(ssl.DER_cert_to_PEM_cert(system_root))
+        certifi_file = tmp_path / "certifi.pem"
+        certifi_file.write_text(ssl.DER_cert_to_PEM_cert(certifi_root))
+        monkeypatch.setattr(certifi, "where", lambda: str(certifi_file))
+
+        assert _trusted_roots(build_ssl_context()) == {system_root, certifi_root}
 
 
 class TestReadBodyCapped:
