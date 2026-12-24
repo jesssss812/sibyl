@@ -69,14 +69,14 @@ plan does not name" rule.
   does not stub `run_targeted_search`; its record (`search_failures=5`) holds only
   because the guard makes the real call fail. Stub it so parity never depends on egress.
 
-## Free roster (repaired 2026-09-02, verification pending)
+## Free roster (repaired 2026-09-02 and 2026-12-24)
 
 The first end-to-end run found two faults, both now fixed in `sibyl/config/models.py`:
 
 - `qwen/qwen3-next-80b-a3b-instruct:free` had been **withdrawn** by OpenRouter and
   answered 404 on every question. Replaced.
 - `gemma-4-31b-it:free` was 429 rate-limited every time because it served as a forecaster
-  *and* all five utility slots. The forecasters are now three distinct vendors
+  *and* all five utility slots. The forecasters became three distinct vendors
   (nemotron / minimax-m3 / glm-5.2), none of them the utility model, so the load spreads
   across four free pools instead of one.
 
@@ -87,10 +87,22 @@ since a withdrawn slug still ends in `:free`.
 
 Verified by a second run: survivors went 1/3 -> 2/3 and gemma was never rate-limited.
 
-**Still open, and not a roster bug:** `z-ai/glm-5.2:free` is 429 rate-limited on its
-UPSTREAM shared pool, which every `:free` slug shares with the whole of OpenRouter's free
-tier. That is a function of the hour, not of our configuration, and swapping models to
-chase it is a treadmill. Two live questions follow from it:
+By 2026-12-24 OpenRouter had withdrawn all three forecasters, so every free run failed. They
+are now nemotron-3.5-super-vl, particle-1 and glm-5.3, and `make e2e_free_no_publish` went
+from 0/3 survivors to 2/3 or 3/3: glm-5.3 was rate-limited in three of four runs that day.
+
+**Still open:** two ablation defaults also point at withdrawn free models. With the leakage
+detector gone (`DEFAULT_DETECTOR_MODEL` in `sibyl/eval/ablation/leakage_screen.py`), every
+question that has research is dropped after the research is paid for; the stacker's backup
+parser is `DEFAULT_PARSER_MODEL` in `sibyl/eval/ablation/run_stacker.py`. Choose replacements
+before the next ablation run, and add both to the live catalogue test. Separately, resuming
+from an ablation cache made before a roster change mixes old and new forecasters, because
+`sibyl/eval/ablation/cli.py` loads it without `lineup_filter`.
+
+**Still open, and not a roster bug:** each free model has one UPSTREAM pool shared by
+everyone on OpenRouter's free tier, so any of them can be 429 rate-limited for a while. That
+is a function of the hour, not of our configuration, and swapping models to chase it is a
+treadmill. Two live questions follow from it:
 
 - ~~Should the free tier treat a dropped forecaster as alertable?~~ **Decided 2026-09-02:
   no.** `alertable_total` excludes `forecasters_dropped` in the free tier only. The caveat
@@ -124,9 +136,9 @@ fix was reachable: bumped 3.14.1 -> 3.14.3, a lock diff touching that package al
   end-of-run summary's `personal_key_fallback=` / `donated_404=` / `donated_key=` fields.
   Renaming them orphans every archived telemetry record. See
   `sibyl/telemetry/markers.py`.
-- `eval/ablation/forecaster_lineup.py` re-exports the config roster's free lineup. It
-  shrank from four models to three at the fork, so ablation results either side of that
-  are not directly comparable.
+- `eval/ablation/forecaster_lineup.py` re-exports the config roster's free lineup, so
+  ablation results from either side of a roster change are not directly comparable. The
+  comment on `FREE_FORECASTER_MODELS` there lists the changes.
 
 ## Evaluation study registration pending
 

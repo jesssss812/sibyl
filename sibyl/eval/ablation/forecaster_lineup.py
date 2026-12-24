@@ -139,8 +139,10 @@ def get_lineup(name: str) -> tuple[list[GeneralLlm], list[str]]:
 # lineup. That changed this lineup twice: first from four models (minimax-m2.5,
 # gemma-4-26b-a4b-it, nemotron, qwen3-next) to three, then again on 2026-09-02 when the
 # roster was repaired to nemotron / minimax-m3 / glm-5.2 — three distinct vendors, none of
-# them the utility model. Ablation results either side of either change are not directly
-# comparable. Kept as a list, not the roster's tuple, because callers mutate it.
+# them the utility model. On 2026-12-24 all three had been withdrawn in turn and the roster
+# moved to nemotron-3.5 / particle-1 / glm-5.3. Ablation results either side of any of these
+# changes are not directly comparable. Kept as a list, not the roster's tuple, because
+# callers mutate it.
 FREE_FORECASTER_MODELS: list[str] = list(ROSTER_FREE_FORECASTER_MODELS)
 
 # Parser stays on a Google-served free model so the primary-key wrapper
