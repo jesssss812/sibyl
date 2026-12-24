@@ -126,6 +126,12 @@ bottega's CI fails its audit job on the same lockfile.
 The three aiohttp advisories found at the same time were NOT suppressed, because their
 fix was reachable: bumped 3.14.1 -> 3.14.3, a lock diff touching that package alone.
 
+2026-12-24: litellm went 1.92.2 -> 1.101.3 for the same reason. Two things to follow up.
+Importing it now tries its GitHub price list three times with waits between, so a start
+with GitHub unreachable takes about 10 s, and longer if GitHub asks it to wait.
+`LITELLM_LOCAL_MODEL_COST_MAP=True` avoids that, but the bundled list lacks the newest models.
+And `_skip_mcp_handler` in `sibyl/research/agentic/llm.py` may no longer be needed.
+
 ## Constraints worth knowing before changing things
 
 - `forecasting-tools` is pinned to `==0.2.92`, and the six
