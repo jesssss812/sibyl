@@ -401,7 +401,20 @@ system's root list plus certifi's (`build_ssl_context`), so a machine with an ou
 list can still read a valid page. Per-URL truncation appends a
 `[truncated at N chars — full source at URL]` marker, and the section formatter
 appends `[N additional source(s) omitted — section budget]` when later sections
-are dropped for length. Unfetchable pages (`blocked` / `js_wall`) are retained in
+are dropped for length.
+
+The reader runs no scripts and opens no embedded frames, so a page can load while its
+official total is missing from the text. `research/unread_data.py` looks for strong signs
+of that in the HTML: a script requesting a data file by name, an embedded dashboard
+(Datawrapper, Tableau, Power BI, ArcGIS and similar), or an empty element whose id names a
+chart, table or total. When it finds one, the section carries a warning above the page's
+text that names what is missing and tells forecasters not to treat a number they add up
+themselves as the official one. It does not fetch the missing data, and it does not catch
+a page that builds itself from an external script without any of these signs. The page is
+untrusted, so the scan stops after a fixed number of addresses, and they are encoded
+before they are shown.
+
+Unfetchable pages (`blocked` / `js_wall`) are retained in
 the per-URL `FetchStatus` as the seam for a future Tier-2 LLM-driven fetch pass.
 
 Like prediction markets, it is **hard-disabled under benchmarking** (current page

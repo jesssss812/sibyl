@@ -31,7 +31,7 @@ import ipaddress
 import logging
 import re
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal
 from urllib.parse import urljoin, urlparse
@@ -63,6 +63,7 @@ from sibyl.research.http_fetch import (
 from sibyl.research.provider_diagnostics import record_provider_detail
 from sibyl.research.providers import ResearchCallable
 from sibyl.research.raw_log import record_raw_research
+from sibyl.research.unread_data import UnreadItem, describe_unread_data, find_unread_data, unread_data_warning
 
 
 def _make_filtering_resolver() -> FilteringResolver:
@@ -208,6 +209,8 @@ class FetchResult:
     text: str  # extracted + truncated; "" unless status == "success"
     http_status: int | None
     content_type: str | None
+    # Content the page fills in with scripts or frames, so absent from ``text``.
+    unread_data: list[UnreadItem] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -423,6 +426,9 @@ def format_resolution_sections(results: list[FetchResult], fetched_at: datetime)
     - SOME succeeded → the success sections as before, plus a terse trailing
       note about any that failed.
 
+    A page that fills in part of its content with scripts or embedded frames gets a
+    warning above its text naming what is missing (see ``unread_data``).
+
     Enforces ``RESOLUTION_SOURCE_TOTAL_MAX_CHARS`` across success sections:
     later sections are trimmed (or dropped) once the budget is spent. Per-URL
     truncation is the caller's responsibility (already applied in
@@ -462,7 +468,9 @@ def format_resolution_sections(results: list[FetchResult], fetched_at: datetime)
         if len(body) > remaining:
             body = body[:remaining].rstrip()
         remaining -= len(body)
-        section = f"### {r.url}\n(fetched {fetched_iso})\n\n{body}"
+        # Above the body, so that no truncation can cut the warning off.
+        warning = unread_data_warning(r.unread_data)
+        section = f"### {r.url}\n(fetched {fetched_iso})\n\n" + (f"{warning}\n\n" if warning else "") + body
         sections.append(section)
 
     rendered = caveat + "\n\n" + "\n\n".join(sections)
@@ -554,7 +562,8 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
     """Fetch a single URL, holding the per-host politeness semaphore hop by hop.
 
     Content-type routing:
-      * HTML → trafilatura extraction (via to_thread) + JS-wall check.
+      * HTML → trafilatura extraction (via to_thread) + JS-wall check, then a
+        check for content the page fills in later (``unread_data``).
       * JSON → capped raw body, no pretty-print (the data IS the content).
       * text/plain, text/csv → capped raw body.
       * anything else (PDF/binary) — including a missing/empty Content-Type
@@ -710,6 +719,9 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                             RESOLUTION_SOURCE_PER_URL_MAX_CHARS,
                             current_url,
                         )
+                        unread = await asyncio.to_thread(find_unread_data, body, current_url)
+                        if unread:
+                            logger.info(f"resolution_source unread data on {netloc}: {describe_unread_data(unread)}")
                         logger.info(f"resolution_source fetched {netloc} (success)")
                         return FetchResult(
                             url=current_url,
@@ -717,6 +729,7 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                             text=truncated,
                             http_status=status,
                             content_type=content_type or None,
+                            unread_data=unread,
                         )
 
                     if any(ct in content_type for ct in _JSON_CONTENT_TYPES) or any(
