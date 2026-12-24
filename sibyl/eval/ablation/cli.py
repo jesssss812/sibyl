@@ -200,9 +200,8 @@ class SpendReport:
 # serializes per-forecaster runs entirely — useful on medium runs where wall-
 # clock matters less than completing every cell. ``patient`` keeps ``slow``'s
 # concurrency=1 but bumps the retry budget to 8 — "slow but persistent" for
-# free-tier providers (qwen, minimax, gemma-4-26b) that frequently shed
-# forecasters under tight retry budgets even though successive attempts often
-# succeed.
+# free-tier providers that frequently shed forecasters under tight retry budgets even
+# though successive attempts often succeed.
 _RATE_LIMIT_MODES: tuple[str, ...] = ("fast", "gentle", "slow", "patient")
 _RATE_LIMIT_MODE_TO_KWARGS: dict[str, dict[str, int]] = {
     "fast": {"per_forecaster_concurrency": 4, "max_retries": 1},
@@ -375,8 +374,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "'gentle' (2, 3) — tolerates a single 429 wave per forecaster; "
             "'slow' (1, 5) — full serialization, for medium runs where wall-clock is secondary; "
             "'patient' (1, 8) — current default: slow but persistent, more retry "
-            "budget to ride out free-tier 429 storms (qwen / minimax / gemma-4-26b) "
-            "at 50q+ scale."
+            "budget to ride out free-tier 429 storms at 50q+ scale."
         ),
     )
     parser.add_argument(

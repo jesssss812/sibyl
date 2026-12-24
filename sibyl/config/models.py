@@ -462,10 +462,17 @@ class Roster:
 # Vendor spread is the same reasoning the prod roster uses: three members drawn from one
 # vendor correlate, and an ensemble of correlated forecasters is an expensive way to ask
 # one model twice.
+#
+# 2026-12-24: OpenRouter had withdrawn all three (nemotron-3-super, minimax-m3, glm-5.2), so
+# every free run failed with 404s. Nemotron and GLM moved to their next versions; MiniMax
+# has no free model left, so Particle took its place. GLM's shared pool is often
+# busy: it answered in one of four runs that day and got 429s in the others, but it fails
+# within a minute. The alternatives were no better: gemma-4-26b and intellect-4 got 429s
+# too, and flint-v1.1 took four to nine minutes.
 FREE_FORECASTER_MODELS: tuple[str, ...] = (
-    "openrouter/nvidia/nemotron-3-super-120b-a12b:free",
-    "openrouter/minimax/minimax-m3:free",
-    "openrouter/z-ai/glm-5.2:free",
+    "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "openrouter/particle-ai/particle-1:free",
+    "openrouter/z-ai/glm-5.3:free",
 )
 # One model for every non-forecaster slot. The utility work (summarize, parse, rank,
 # analyze) is capability-saturated rather than reasoning-bound, and a single slug keeps
