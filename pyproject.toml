@@ -56,6 +56,13 @@ dev = [
 ]
 
 [tool.uv]
+override-dependencies = [
+    # forecasting-tools 0.2.92 and streamlit 1.58.0 cap pillow below 13, and every 12.x has
+    # open advisories (up to CVSS 9.8) fixed only in 13.0.0. sibyl reaches pillow
+    # only through matplotlib, to write the anchor chart (`sibyl/research/ts_chart.py`, off by
+    # default). Drop this when forecasting-tools allows 13.
+    "pillow>=13.0.0",
+]
 exclude-dependencies = [
     # gitpython arrives only as streamlit <- forecasting-tools, and nothing we run
     # imports it: streamlit's sole use is a lazy `import git` inside
