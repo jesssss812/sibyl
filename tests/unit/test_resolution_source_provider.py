@@ -43,6 +43,7 @@ from sibyl.research.resolution_source import (
     select_fetchable_urls,
     strip_markdown_escapes,
 )
+from sibyl.research.unread_data import DATA_FILE, UnreadItem
 
 # ---------------------------------------------------------------------------
 # Fake aiohttp session (copied + extended from tests/market_retrieval_fakes.py).
@@ -538,6 +539,26 @@ class TestFormatResolutionSections:
         out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
         assert "omitted" not in out
 
+    def test_missing_page_data_is_flagged_above_that_page_only(self, monkeypatch):
+        # Above the text, so the budget trim cannot remove the warning while keeping the rows.
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_TOTAL_MAX_CHARS", 40)
+        results = [
+            FetchResult(
+                url="https://storms.example.edu/",
+                status="success",
+                text="TRUDY 12.6 " * 10,
+                http_status=200,
+                content_type="text/html",
+                unread_data=[UnreadItem(DATA_FILE, "https://storms.example.edu/total.csv")],
+            ),
+        ]
+        out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
+        assert out.index("data file https://storms.example.edu/total.csv") < out.index("TRUDY 12.6")
+
+        results[0].unread_data = []
+        out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
+        assert "Warning" not in out
+
 
 # ---------------------------------------------------------------------------
 # 2. Network layer: _fetch_one branches + fetch_resolution_sources per-host serialization
@@ -573,6 +594,22 @@ class TestFetchOne:
         assert result.status == "success"
         assert f"[truncated at {cap} chars — full source at https://news.example.com/report]" in result.text
         assert len(result.text) <= cap
+
+    async def test_page_data_loaded_by_a_script_is_recorded(self, article_html):
+        # The storm page of question 46357: rows in the HTML, official total in a separate CSV.
+        script = b"<script>$.get('../data/total.csv', function(csv) { draw(csv); });</script></body>"
+        page = article_html.replace(b"</body>", script)
+        assert page != article_html
+        url = "https://news.example.com/season/report"
+        session = FakeSession({url: FakeResponse(200, body=page, content_type="text/html")})
+        result = await _fetch_one(session, url, {})
+        assert result.status == "success"
+        assert result.unread_data == [UnreadItem(DATA_FILE, "https://news.example.com/data/total.csv")]
+
+    async def test_a_plain_article_has_no_missing_data(self, article_html):
+        url = "https://news.example.com/report"
+        session = FakeSession({url: FakeResponse(200, body=article_html, content_type="text/html")})
+        assert (await _fetch_one(session, url, {})).unread_data == []
 
     async def test_no_truncation_marker_when_fits_under_cap(self, article_html, monkeypatch):
         # Extraction fits entirely under the cap -> NO marker appended.
