@@ -121,7 +121,11 @@ treadmill. Two live questions follow from it:
 that are unreachable while `asknews 0.13.54` caps `cryptography<46.0.7`. They go the
 moment that cap lifts — re-run `make audit` at the next asknews or forecasting-tools bump
 and prune whatever no longer fires. The backlog is inherited rather than introduced:
-bottega's CI fails its audit job on the same lockfile.
+bottega's CI fails its audit job on the same lockfile. As of 2026-12-24 asknews 0.17.0 has
+lifted the cap (`cryptography<50.0.3`), so upgrading asknews would clear all five.
+
+It also suppresses four advisories that had no fixed release on 2026-12-24: three in orjson,
+which only asknews requires, and one in pillow. Remove each once a fix is published.
 
 The three aiohttp advisories found at the same time were NOT suppressed, because their
 fix was reachable: bumped 3.14.1 -> 3.14.3, a lock diff touching that package alone.
