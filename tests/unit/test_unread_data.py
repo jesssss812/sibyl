@@ -198,6 +198,12 @@ def test_the_warning_names_what_is_missing_and_forbids_a_home_made_total():
     assert "\n" not in warning
 
 
+def test_the_warning_allows_for_a_data_file_shown_above_it():
+    chart = [UnreadItem(EMPTY_SLOT, "seasonChart")]
+    assert "part of it, unless the data file above gives it." in unread_data_warning(chart, below_data_file=True)
+    assert "unless" not in unread_data_warning(chart)
+
+
 def test_a_long_table_of_empty_cells_does_not_hide_the_file_that_fills_it():
     cells = "".join(f"<td id='total-{n}'></td>" for n in range(250))
     found = find_unread_data(_page(f"{cells}<script>fetch('/total.csv')</script>"), PAGE)

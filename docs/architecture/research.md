@@ -386,7 +386,7 @@ self-refs, FRED series owned by financial-data, Yahoo `/quote/` pages owned by
 yfinance), and caps at `RESOLUTION_SOURCE_MAX_URLS` *after* the skip filter so
 a run of leading self-refs doesn't starve the real sources. Fetches run in
 parallel with one-request-per-host politeness (a `Semaphore(1)` per netloc, keyed
-per redirect hop). Content is extracted with trafilatura (HTML), or read raw
+per redirect hop); a page's data files, below, are requested together. Content is extracted with trafilatura (HTML), or read raw
 (JSON / text / CSV); anything else (PDF, binary, missing Content-Type) is left
 unread.
 
@@ -407,14 +407,34 @@ The reader runs no scripts and opens no embedded frames, so a page can load whil
 official total is missing from the text. `research/unread_data.py` looks for strong signs
 of that in the HTML: a script requesting a data file by name, an embedded dashboard
 (Datawrapper, Tableau, Power BI, ArcGIS and similar), or an empty element whose id names a
-chart, table or total. When it finds one, the section carries a warning above the page's
-text that names what is missing and tells forecasters not to treat a number they add up
-themselves as the official one. It does not fetch the missing data, and it does not catch
-a page that builds itself from an external script without any of these signs. The page is
-untrusted, so the scan stops after a fixed number of addresses, and they are encoded
-before they are shown.
+chart, table or total. The page is untrusted, so the scan stops after a fixed number of
+addresses, and they are encoded before they are shown.
 
-Unfetchable pages (`blocked` / `js_wall`) are retained in
+Once the pages are read, the reader opens the CSV, TSV and JSON files found this way, up to
+`RESOLUTION_SOURCE_DATA_FILES_PER_PAGE` per page with tables before JSON and
+`RESOLUTION_SOURCE_DATA_FILES_TOTAL` per question, through the same address checks as a cited
+URL. The step has its own time limit
+(`RESOLUTION_SOURCE_DATA_FILE_TIMEOUT`) and its own share of the briefing
+(`RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS`), so a file never costs a cited page.
+`research/data_file.py` shortens a long file to `RESOLUTION_SOURCE_DATA_FILE_MAX_CHARS`: a
+table keeps its header, its first rows and the rows where each column's figures start and
+stop, because a season's file can list days still to come with the official figure blank.
+JSON keeps its shape, and its long lists and objects are cut the same way. No rule finds the
+figure that matters in every layout (a file can be grouped by place, or end in a footer), so
+only a file shown in full stops being named as missing.
+
+A shown file goes above the page's text. The note with it says only that a script on the
+page requests the file, and asks the forecaster to check that it covers the question's
+period and quantity: a page can also request last year's file, or one from another site. A
+page with almost no text of its own (`js_wall`) counts as read once a table is open; JSON
+alone may be no more than the page's settings.
+
+Whatever is still missing after that, the rest of a shortened file included, is named in a
+warning above the page's text, which tells forecasters not to treat a number they add up themselves as the official one. The
+reader does not open embedded dashboards or Excel files, and it does not catch a page that
+builds itself from an external script without any of these signs.
+
+Unfetchable pages (`blocked` / `js_wall` with no readable data file) are retained in
 the per-URL `FetchStatus` as the seam for a future Tier-2 LLM-driven fetch pass.
 
 Like prediction markets, it is **hard-disabled under benchmarking** (current page
@@ -568,7 +588,7 @@ In production (AskNews creds present) Exa/Perplexity/OpenRouter do NOT run. They
 - **Gemini grounded search** (`research/gemini_search.py`): real Google Search grounding via `google-genai` SDK (not OpenRouter) + `url_context` tool for specific URL reads. Gated by `GEMINI_SEARCH_ENABLED` + `GOOGLE_API_KEY`. **Default-off since 2026-08-31** — Google meters grounded search on a MONTHLY free bucket (5k prompts on the 3.x family), so an exhausted quota stays exhausted until the month rolls over; with no billing account attached every call returned `429 RESOURCE_EXHAUSTED`. The module and its tests are retained intact: re-enabling is one env flag.
 - **Financial data** (`research/financial_data.py`): LLM classifier routes to yfinance + FRED for financial/economic questions. Gated by `FINANCIAL_DATA_ENABLED` + `FRED_API_KEY`.
 - **Prediction-market snapshot** (`research/prediction_market.py`, seam module; pipeline in `research/market_retrieval/`): **ranked retrieval** since 2026-08-04 (`e75e708`, replacing the keyword/fuzzy design after the 2026-08-03 bake-off measured it 0/17 on near-identical markets). GENERATION is recall-maximal: a settlement-source join (question resolution URLs → Kalshi event `settlement_sources` domains, via a vendored public-suffix list), venue-native search (Manifold + Polymarket, width 60 each, every deterministic query + LLM query-author additions issued unconditionally), and full-catalogue pulls (Kalshi ~10k open events streamed from `/events` and fuzzy-ranked to width 100; PredictIt all ~197 markets, unfiltered — its old fuzzy pre-filter ranked "Will the Pope visit Cuba" above the on-topic market). Manifold candidates are enriched with `textDescription` via per-market detail GETs. SELECTION is one LLM ranking call over the whole pool (`MARKET_RANKER_LLM_CONFIG`, luna low effort, ~36k-token prompt): adaptive width 0..8 where an empty array is a valid answer, each kept row stamped with a relation tier (`same_quantity_same_date` > `same_quantity_other_cut` > `driver_or_consequence` > `weak`) and a one-phrase `why`. RENDER is the model's order verbatim — no venue quota, no round-robin (the measured defect of the old design); ranker failure fails open to deterministic retrieval-order top-8 marked `[ranking unavailable — showing retrieval order]`. Liquidity labels unchanged (thin/decent/deep, thin/decent/high for Manifold, `no-liquidity-data` for PredictIt); rows also carry open/RESOLVED status. Forecaster prompts weight by BOTH the liquidity label and the relation label (shared constants in `prompts.py`). Per-question telemetry: `MARKET_RANKING: question=... pool=N outcome=ranked|failopen|empty rows=K prompt_chars=M` plus per-row `(venue, pool_index, rank)`. Harvested into the telemetry archive as `market_ranking` (`sibyl/telemetry/markers.py`), so the pool indices and prompt sizes survive the 90-day GHA log expiry. `as_of` is None on the provider path (the benchmarking guard is the leakage defense; the old derivation was destroying adjacent-month evidence). Gated by `PREDICTION_MARKETS_ENABLED` + hard `""` when `is_benchmarking=True`; that guard still means backtests can't measure it — validation is manual `test_bot.yaml` runs + opt-in live integration tests. Research section header: `## Prediction Market Snapshot`.
-- **Resolution-source fetcher** (`research/resolution_source.py`): deterministically extracts URLs from a question's resolution_criteria + fine_print (markdown + bare URLs, order-preserving dedup), skip-filters Metaculus self-refs / FRED (financial_data owns) / Yahoo-ticker (yfinance owns) URLs, caps the post-filter list at `RESOLUTION_SOURCE_MAX_URLS`, fetches in parallel (per-host politeness serialization, browser-like headers via shared `research/http_fetch.py`) and extracts main content with trafilatura — zero LLM calls. SSRF-hardened: `is_public_http_url` preflight plus a connect-time `FilteringResolver` (the resolver, not the preflight, is the real DNS-rebinding boundary) and a bounded manual redirect loop re-guarding each hop. Per-URL `FetchStatus` retains blocked/js_wall as the seam for a future Tier-2 LLM fetch pass. Per-URL truncation appends a `[truncated at N chars — full source at URL]` marker so forecasters can tell the snapshot is partial; the section formatter appends an analogous `[N additional source(s) omitted — section budget]` note when later sections are dropped. Hard `""` when `is_benchmarking=True` (same leakage rationale as prediction_market). Gated by `RESOLUTION_SOURCE_ENABLED` — **ON in all four workflows** (test_bot.yaml plus the three `run_bot_on_*.yaml` prod workflows) as of 2026-07-10 after live validation. Research section header: `## Resolution Source Snapshot`.
+- **Resolution-source fetcher** (`research/resolution_source.py`): deterministically extracts URLs from a question's resolution_criteria + fine_print (markdown + bare URLs, order-preserving dedup), skip-filters Metaculus self-refs / FRED (financial_data owns) / Yahoo-ticker (yfinance owns) URLs, caps the post-filter list at `RESOLUTION_SOURCE_MAX_URLS`, fetches in parallel (per-host politeness serialization, browser-like headers via shared `research/http_fetch.py`) and extracts main content with trafilatura — zero LLM calls. SSRF-hardened: `is_public_http_url` preflight plus a connect-time `FilteringResolver` (the resolver, not the preflight, is the real DNS-rebinding boundary) and a bounded manual redirect loop re-guarding each hop. Also opens the data files a page's scripts request and warns about what stays unread: see [the fetcher's own section](#resolution-source-fetcher--resolution_source_enabled). Per-URL `FetchStatus` retains blocked/js_wall as the seam for a future Tier-2 LLM fetch pass. Per-URL truncation appends a `[truncated at N chars — full source at URL]` marker so forecasters can tell the snapshot is partial; the section formatter appends an analogous `[N additional source(s) omitted — section budget]` note when later sections are dropped. Hard `""` when `is_benchmarking=True` (same leakage rationale as prediction_market). Gated by `RESOLUTION_SOURCE_ENABLED` — **ON in all four workflows** (test_bot.yaml plus the three `run_bot_on_*.yaml` prod workflows) as of 2026-07-10 after live validation. Research section header: `## Resolution Source Snapshot`.
 
 **Second-pass gap-fill** (`research/targeted.py` `run_gap_fill_pass`): always-on when `GAP_FILL_ENABLED` is set (the resolver migrated off Google as of 2026-06-25, so `GOOGLE_API_KEY` is no longer required). Two stages: the non-grounded OpenRouter analyzer `GAP_FILL_ANALYZER_MODEL` identifies up to `GAP_FILL_MAX_GAPS` factual gaps, ranked by decision-relevance so the trailing slot holds the least forecast-moving gap → parallel OpenAI native web searches (`GAP_FILL_RESOLVER_MODEL` at `GAP_FILL_RESOLVER_REASONING_EFFORT`, via OpenRouter on the primary key; sol→terra 2026-07-20 — terra preferred-or-within-noise in all three 2026-07 blind role audits at ~40-50% lower cost, and these searches are the single biggest research line item ~44% of spend) resolve each. Soft-fails (returns `""`) on any error.
 

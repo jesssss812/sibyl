@@ -26,6 +26,7 @@ import aiohttp
 import pytest
 
 from sibyl.research import resolution_source
+from sibyl.research.data_file import Excerpt
 from sibyl.research.http_fetch import FilteringResolver
 from sibyl.research.provider_diagnostics import pop_provider_detail
 from sibyl.research.resolution_source import (
@@ -559,6 +560,52 @@ class TestFormatResolutionSections:
         out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
         assert "Warning" not in out
 
+    @pytest.mark.parametrize(("budget", "fits"), [(1000, True), (100, False)])
+    def test_a_data_file_is_shown_whole_or_named_as_missing(self, monkeypatch, budget: int, fits: bool):
+        # Cut short, a file would lose its latest rows and look complete.
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS", budget)
+        address = "https://storms.example.edu/total.csv"
+        result = FetchResult(
+            url="https://storms.example.edu/",
+            status="success",
+            text="TRUDY 12.6 " * 200,
+            http_status=200,
+            content_type="text/html",
+            data_files={address: Excerpt("Date,Observed\n20-Oct,342.7", "shown in full", whole=True)},
+        )
+        out = format_resolution_sections([result], datetime(2026, 7, 9, tzinfo=timezone.utc))
+        assert ("20-Oct,342.7" in out) is fits
+        assert (f"missing from the text below: data file {address}" in out) is not fits
+        assert out.index(address) < out.index("TRUDY 12.6")
+
+    def test_data_files_take_no_room_from_the_cited_pages(self, monkeypatch):
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_TOTAL_MAX_CHARS", 900)
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS", 1500)
+        results = [
+            FetchResult(
+                url=f"https://site{n}.example/",
+                status="success",
+                text=f"{n}" * 300,
+                http_status=200,
+                content_type="text/html",
+                data_files={f"https://site{n}.example/total.csv": Excerpt("7,8\n" * 100, "shown in full", whole=True)},
+            )
+            for n in range(1, 4)
+        ]
+        out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
+        assert all(f"{n}" * 300 in out for n in range(1, 4))
+        assert "omitted" not in out
+        # Two files fit in their own space; the third is named as missing.
+        assert out.count("7,8\n" * 100) == 2
+        assert "missing from the text below: data file https://site3.example/total.csv" in out
+
+        # And a page whose text no longer fits still gives its data file.
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_TOTAL_MAX_CHARS", 300)
+        out = format_resolution_sections(results, datetime(2026, 7, 9, tzinfo=timezone.utc))
+        assert out.count("7,8\n" * 100) == 2
+        assert "[page text omitted — section budget]" in out
+        assert "2" * 300 not in out
+
 
 # ---------------------------------------------------------------------------
 # 2. Network layer: _fetch_one branches + fetch_resolution_sources per-host serialization
@@ -920,6 +967,244 @@ class TestResolutionSourceProvider:
         assert sources["www.bls.gov"] == "ok"
         assert sources["www.bls.gov#2"] == "blocked"
         assert sources["www.bls.gov#3"] == "js_wall"
+
+
+PAGE_URL = "https://storms.example.edu/season/report"
+DATA_URL = "https://storms.example.edu/data/total.csv"
+SEASON_CSV = "\n".join(
+    ["Date,Observed,Climatology", *[f"day {d},{d if d <= 300 else ''},{d / 4}" for d in range(1, 366)]]
+).encode()
+
+
+class TestDataFilesNamedByAPage:
+    """A script on the page loads its official total from a separate file (question 46357)."""
+
+    @pytest.fixture(autouse=True)
+    def _provider_on(self, monkeypatch):
+        monkeypatch.setenv("RESOLUTION_SOURCE_ENABLED", "true")
+
+    @staticmethod
+    def _page_loading(article_html: bytes, *addresses: str) -> FakeResponse:
+        script = "".join(f"$.get('{address}', draw);" for address in addresses)
+        body = article_html.replace(b"</body>", f"<script>{script}</script></body>".encode())
+        assert body != article_html
+        return FakeResponse(200, body=body, content_type="text/html")
+
+    @staticmethod
+    async def _run(monkeypatch, handlers: _Handlers) -> str:
+        # The pages and the data files each get their own session.
+        monkeypatch.setattr(resolution_source, "_get_session", lambda: FakeSession(handlers))
+        return await resolution_source_provider()(_mock_question(resolution_criteria=f"See {PAGE_URL} for the total."))
+
+    async def test_the_latest_official_figure_reaches_the_briefing(self, article_html, monkeypatch):
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "../data/total.csv"),
+                DATA_URL: FakeResponse(200, body=SEASON_CSV, content_type="text/csv"),
+            },
+        )
+        assert "day 300,300,75.0" in out
+        assert out.index(DATA_URL) < out.index("day 300,300,75.0") < out.index("Bureau of Labor Statistics")
+        # A shortened file can still lack the figure that matters, so the warning stays.
+        assert f"missing from the text below: the rest of data file {DATA_URL}" in out
+        assert "unless the data file above gives it" in out
+
+    async def test_a_file_shown_in_full_leaves_nothing_to_warn_about(self, article_html, monkeypatch):
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "../data/total.csv"),
+                DATA_URL: FakeResponse(200, body=b"Date,Total\n20-Oct,342.0", content_type="text/csv"),
+            },
+        )
+        assert "20-Oct,342.0" in out
+        assert "Warning" not in out
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            FakeResponse(404, body=b"gone"),
+            FakeResponse(200, body=b"<p>No such file. " * 50, content_type="text/html"),
+            FakeResponse(200, body=b"No such file", content_type="text/html"),
+            FakeResponse(200, body=b"%PDF", content_type="application/pdf"),
+            FakeResponse(200, body=b"GIF89a", content_type="image/gif"),
+            FakeResponse(200, body=b"", content_type="text/csv"),
+            FakeResponse(302, headers={"Location": "https://www.metaculus.com/x.csv"}),
+            aiohttp.ClientError("reset"),
+            ValueError("anything unexpected"),
+        ],
+    )
+    async def test_an_unreadable_file_leaves_the_page_and_its_warning(self, answer: Any, article_html, monkeypatch):
+        out = await self._run(
+            monkeypatch, {PAGE_URL: self._page_loading(article_html, "../data/total.csv"), DATA_URL: answer}
+        )
+        assert "Bureau of Labor Statistics" in out
+        assert f"missing from the text below: data file {DATA_URL}" in out
+        assert "requests a data file" not in out
+
+    async def test_a_slow_file_costs_neither_the_page_nor_another_file_on_its_host(self, article_html, monkeypatch):
+        class NeverAnswers(FakeResponse):
+            async def __aenter__(self) -> FakeResponse:
+                await asyncio.sleep(3600)
+                return self
+
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_DATA_FILE_TIMEOUT", 0.05)
+        page = self._page_loading(article_html, "../data/total.csv", "../data/other.csv")
+        other = FakeResponse(200, body=b"Date,Total\n20-Oct,342.0", content_type="text/csv")
+        async with asyncio.timeout(5):
+            out = await self._run(
+                monkeypatch,
+                {PAGE_URL: page, DATA_URL: NeverAnswers(200), "https://storms.example.edu/data/other.csv": other},
+            )
+        assert "Bureau of Labor Statistics" in out
+        assert f"missing from the text below: data file {DATA_URL}" in out
+        assert "20-Oct,342.0" in out
+
+    @pytest.mark.parametrize(
+        ("name", "content_type"),
+        [
+            ("total.tsv", "text/tab-separated-values"),
+            ("total.csv", "application/octet-stream"),
+            ("total.csv", "application/vnd.ms-excel"),
+            ("total.csv", ""),
+            ("total.json", "text/json; charset=utf-8"),
+        ],
+    )
+    async def test_a_data_file_is_read_whatever_its_server_calls_it(
+        self, name: str, content_type: str, article_html, monkeypatch
+    ):
+        body = b'{"day 300": 342.0}' if name.endswith(".json") else b"Date\tTotal\nday 300\t342.0"
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, f"../data/{name}"),
+                f"https://storms.example.edu/data/{name}": FakeResponse(200, body=body, content_type=content_type),
+            },
+        )
+        assert body.decode() in out
+
+    async def test_a_page_that_is_only_a_chart_still_gives_its_data(self, monkeypatch):
+        page = b"<html><body><div id='chart'></div><script>$.get('/data/total.csv', draw)</script></body></html>"
+        handlers: _Handlers = {
+            PAGE_URL: FakeResponse(200, body=page, content_type="text/html"),
+            DATA_URL: FakeResponse(200, body=SEASON_CSV, content_type="text/csv"),
+        }
+        out = await self._run(monkeypatch, handlers)
+        assert "day 300,300,75.0" in out
+        assert "The page itself has almost no text" in out
+        assert "unless the data file above gives it" in out  # the empty chart is still named
+
+        out = await self._run(monkeypatch, {**handlers, DATA_URL: FakeResponse(404)})
+        assert "storms.example.edu: js_wall" in out
+
+    async def test_the_settings_file_of_an_empty_page_does_not_make_it_readable(self, monkeypatch):
+        page = b"<html><body><div id='root'></div><script>fetch('/config.json')</script></body></html>"
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: FakeResponse(200, body=page, content_type="text/html"),
+                "https://storms.example.edu/config.json": FakeResponse(
+                    200, body=b'{"theme": "dark"}', content_type="application/json"
+                ),
+            },
+        )
+        assert "storms.example.edu: js_wall" in out
+        assert "dark" not in out
+
+    async def test_no_more_files_are_opened_than_can_be_fetched_side_by_side(self, article_html, monkeypatch):
+        limit = resolution_source.RESOLUTION_SOURCE_GLOBAL_CONCURRENCY
+        assert limit >= resolution_source.RESOLUTION_SOURCE_DATA_FILES_TOTAL
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_DATA_FILES_TOTAL", 1)
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "/a.csv", "/b.csv"),
+                "https://storms.example.edu/a.csv": FakeResponse(200, body=b"x\n1", content_type="text/csv"),
+            },
+        )
+        assert "missing from the text below: data file https://storms.example.edu/b.csv" in out
+
+    async def test_tables_are_opened_before_json(self, article_html, monkeypatch):
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "/i18n/en.json", "/menu.json", "../data/total.csv"),
+                "https://storms.example.edu/i18n/en.json": FakeResponse(
+                    200, body=b'{"n": 1}', content_type="text/json"
+                ),
+                DATA_URL: FakeResponse(200, body=SEASON_CSV, content_type="text/csv"),
+            },
+        )
+        assert "day 300,300,75.0" in out
+        assert "missing from the text below: data file https://storms.example.edu/menu.json" in out
+
+    async def test_a_file_that_loses_its_latest_figures_stays_named_as_missing(self, article_html, monkeypatch):
+        page = self._page_loading(article_html, "../data/total.csv")
+        unshortenable = FakeResponse(200, body=b"x" * 5000, content_type="text/csv")
+        out = await self._run(monkeypatch, {PAGE_URL: page, DATA_URL: unshortenable})
+        assert f"missing from the text below: data file {DATA_URL}" in out
+        assert "requests a data file" not in out
+
+    async def test_the_section_can_always_be_encoded(self, article_html, monkeypatch):
+        body = b'{"post": "cut off \\ud83d", "days": [' + b"1, " * 2000 + b"342]}"
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "/a.json"),
+                "https://storms.example.edu/a.json": FakeResponse(200, body=body, content_type="application/json"),
+            },
+        )
+        assert "342]" in out
+        out.encode("utf-8")
+
+    @pytest.mark.parametrize(
+        "address",
+        [
+            "http://169.254.169.254/latest/meta-data/x.json",
+            "http://localhost/x.json",
+            "https://www.metaculus.com/api/x.json",
+            "https://storms.example.edu/book.xlsx",  # not a type the reader can show
+        ],
+    )
+    async def test_these_addresses_are_never_requested(self, address: str, article_html, monkeypatch):
+        def addrinfo(host, *_args, **_kwargs):
+            return [(0, 0, 0, "", ("127.0.0.1" if host == "localhost" else "8.8.8.8", 0))]
+
+        monkeypatch.setattr(resolution_source.socket, "getaddrinfo", addrinfo)
+        requested: list[str] = []
+
+        def record(url: str) -> FakeResponse:
+            requested.append(url)
+            return FakeResponse(200, body=b"{}", content_type="application/json")
+
+        out = await self._run(monkeypatch, {PAGE_URL: self._page_loading(article_html, address), address: record})
+        assert requested == []
+        assert f"missing from the text below: data file {address}" in out
+
+    async def test_files_past_the_limit_stay_named_as_missing(self, article_html, monkeypatch):
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_DATA_FILES_PER_PAGE", 1)
+        base = "https://storms.example.edu"
+        out = await self._run(
+            monkeypatch,
+            {
+                PAGE_URL: self._page_loading(article_html, "/a.json", "/b.json"),
+                f"{base}/a.json": FakeResponse(200, body=b'{"total": 342.0}', content_type="application/json"),
+            },
+        )
+        assert '{"total": 342.0}' in out
+        assert f"missing from the text below: data file {base}/b.json." in out
+
+    async def test_the_page_limit_cuts_a_cited_file_but_not_one_found_through_a_page(self, article_html, monkeypatch):
+        monkeypatch.setattr(resolution_source, "RESOLUTION_SOURCE_PER_URL_MAX_CHARS", 300)
+        csv_file = FakeResponse(200, body=SEASON_CSV, content_type="text/csv")
+        out = await self._run(monkeypatch, {PAGE_URL: csv_file})
+        assert "[truncated at 300 chars" in out
+        assert "day 300,300,75.0" not in out
+
+        page = self._page_loading(article_html, "../data/total.csv")
+        out = await self._run(monkeypatch, {PAGE_URL: page, DATA_URL: csv_file})
+        assert "day 300,300,75.0" in out
 
 
 # ---------------------------------------------------------------------------

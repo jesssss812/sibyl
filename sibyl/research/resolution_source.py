@@ -19,7 +19,8 @@ Design anchors:
 - Per-host politeness: one `asyncio.Semaphore(1)` per netloc, acquired around
   each redirect hop's GET and keyed on THAT hop's host — so chains converging
   on one final host still serialize there. Distinct hosts run concurrently up
-  to the connector limit.
+  to the connector limit. A page's data files are the exception: they are
+  requested together, as a browser would.
 - Char caps apply to RAW (non-LLM-processed) content only; the LLM-emitted
   research bundle is never truncated (see the resolution-source plan).
 """
@@ -31,7 +32,7 @@ import ipaddress
 import logging
 import re
 import socket
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Literal
 from urllib.parse import urljoin, urlparse
@@ -41,6 +42,11 @@ import trafilatura
 from forecasting_tools.data_models.questions import MetaculusQuestion
 
 from sibyl.config.settings import (
+    RESOLUTION_SOURCE_DATA_FILE_MAX_CHARS,
+    RESOLUTION_SOURCE_DATA_FILE_TIMEOUT,
+    RESOLUTION_SOURCE_DATA_FILES_PER_PAGE,
+    RESOLUTION_SOURCE_DATA_FILES_TOTAL,
+    RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS,
     RESOLUTION_SOURCE_ENABLED_ENV,
     RESOLUTION_SOURCE_GLOBAL_CONCURRENCY,
     RESOLUTION_SOURCE_HTTP_TIMEOUT,
@@ -52,6 +58,7 @@ from sibyl.config.settings import (
     RESOLUTION_SOURCE_WALL_TIMEOUT,
     env_flag_enabled,
 )
+from sibyl.research.data_file import READABLE_EXTENSIONS, TABLE_EXTENSIONS, Excerpt, excerpt_data_file
 from sibyl.research.http_fetch import (
     BROWSER_HEADERS,
     MAX_REDIRECTS,
@@ -63,7 +70,14 @@ from sibyl.research.http_fetch import (
 from sibyl.research.provider_diagnostics import record_provider_detail
 from sibyl.research.providers import ResearchCallable
 from sibyl.research.raw_log import record_raw_research
-from sibyl.research.unread_data import UnreadItem, describe_unread_data, find_unread_data, unread_data_warning
+from sibyl.research.unread_data import (
+    DATA_FILE,
+    REST_OF_DATA_FILE,
+    UnreadItem,
+    describe_unread_data,
+    find_unread_data,
+    unread_data_warning,
+)
 
 
 def _make_filtering_resolver() -> FilteringResolver:
@@ -84,7 +98,8 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 #
 # URLs enter this module from question resolution_criteria / fine_print — user-
-# authored fields that anyone can craft. Fetches run from CI runners on AWS,
+# authored fields that anyone can craft — and, for data files, from the scripts of
+# the pages those cite. Fetches run from CI runners on AWS,
 # where hitting http://169.254.169.254/latest/meta-data/ (or any RFC1918 host,
 # any private IP, ::1, fe80::/10, etc.) would exfiltrate instance identity into
 # the research prompt AND into the public Metaculus comment. Legitimate
@@ -211,6 +226,8 @@ class FetchResult:
     content_type: str | None
     # Content the page fills in with scripts or frames, so absent from ``text``.
     unread_data: list[UnreadItem] = field(default_factory=list)
+    # The part of that content since read from the page's data files, by address.
+    data_files: dict[str, Excerpt] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -413,6 +430,14 @@ def _render_fetch_failures(failures: list[FetchResult]) -> str:
     return ", ".join(parts)
 
 
+def _render_data_file(address: str, excerpt: Excerpt) -> str:
+    return (
+        f"[A script on this page requests a data file, {address} ({excerpt.shown}). Check that it covers the period "
+        "and the quantity the question asks about. If it gives the official figure, use that figure and not a number "
+        f"you add up from the page's rows.]\n{excerpt.text}\n\n"
+    )
+
+
 def format_resolution_sections(results: list[FetchResult], fetched_at: datetime) -> str:
     """Render fetch results as a markdown body block (orchestrator adds the ``##`` header).
 
@@ -426,8 +451,9 @@ def format_resolution_sections(results: list[FetchResult], fetched_at: datetime)
     - SOME succeeded → the success sections as before, plus a terse trailing
       note about any that failed.
 
-    A page that fills in part of its content with scripts or embedded frames gets a
-    warning above its text naming what is missing (see ``unread_data``).
+    A page that fills in part of its content with scripts or embedded frames gets the data
+    files that were opened, and a warning naming what is still missing, above its text (see
+    ``unread_data``).
 
     Enforces ``RESOLUTION_SOURCE_TOTAL_MAX_CHARS`` across success sections:
     later sections are trimmed (or dropped) once the budget is spent. Per-URL
@@ -454,6 +480,7 @@ def format_resolution_sections(results: list[FetchResult], fetched_at: datetime)
 
     sections: list[str] = []
     remaining = RESOLUTION_SOURCE_TOTAL_MAX_CHARS
+    remaining_for_files = RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS
     dropped = 0
     for r in successes:
         # Cheap per-section budget accounting on the text body only. Section
@@ -461,16 +488,32 @@ def format_resolution_sections(results: list[FetchResult], fetched_at: datetime)
         # the RESOLUTION_SOURCE_TOTAL_MAX_CHARS total budget; if the caller
         # tightens it dramatically for a test, we still cut the text
         # conservatively.
-        if remaining <= 0:
+        if remaining <= 0 and not r.data_files:
             dropped += 1
             continue
+        # Above the body, so that no truncation can cut the data files or the warning off.
+        # A file is shown whole or named as missing: cut short, it would lose its latest rows.
+        data_files = ""
+        missing = list(r.unread_data)
+        for address, excerpt in r.data_files.items():
+            rendered_file = _render_data_file(address, excerpt)
+            if len(rendered_file) <= remaining_for_files:
+                data_files += rendered_file
+                remaining_for_files -= len(rendered_file)
+                if not excerpt.whole:
+                    missing.append(UnreadItem(REST_OF_DATA_FILE, address))
+            else:
+                missing.append(UnreadItem(DATA_FILE, address))
         body = r.text
-        if len(body) > remaining:
+        if remaining <= 0:
+            body = "[page text omitted — section budget]"
+        elif len(body) > remaining:
             body = body[:remaining].rstrip()
         remaining -= len(body)
-        # Above the body, so that no truncation can cut the warning off.
-        warning = unread_data_warning(r.unread_data)
-        section = f"### {r.url}\n(fetched {fetched_iso})\n\n" + (f"{warning}\n\n" if warning else "") + body
+        warning = unread_data_warning(missing, below_data_file=bool(data_files))
+        section = (
+            f"### {r.url}\n(fetched {fetched_iso})\n\n" + data_files + (f"{warning}\n\n" if warning else "") + body
+        )
         sections.append(section)
 
     rendered = caveat + "\n\n" + "\n\n".join(sections)
@@ -541,6 +584,9 @@ def _get_session() -> aiohttp.ClientSession:
 _HTML_CONTENT_TYPES = ("text/html", "application/xhtml+xml")
 _RAW_TEXT_CONTENT_TYPES = ("text/plain", "text/csv")
 _JSON_CONTENT_TYPES = ("application/json",)
+# A data file's address already ends in .csv, .tsv or .json, and servers label those many
+# ways, so only what is plainly something else is refused.
+_NOT_A_DATA_FILE_CONTENT_TYPES = (*_HTML_CONTENT_TYPES, "application/pdf", "image/", "audio/", "video/")
 
 
 def _sem_for_host(host_sems: dict[str, asyncio.Semaphore], url: str) -> asyncio.Semaphore:
@@ -548,7 +594,8 @@ def _sem_for_host(host_sems: dict[str, asyncio.Semaphore], url: str) -> asyncio.
 
     Every task in one :func:`fetch_resolution_sources` run shares the same
     ``host_sems`` map, so every request to a given host — original URL or
-    redirect hop — contends on the same semaphore object.
+    redirect hop — contends on the same semaphore object. Data files each get
+    a map of their own (see :func:`_open_data_file`).
     """
     host = urlparse(url).netloc
     sem = host_sems.get(host)
@@ -558,7 +605,9 @@ def _sem_for_host(host_sems: dict[str, asyncio.Semaphore], url: str) -> asyncio.
     return sem
 
 
-async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaphore]) -> FetchResult:
+async def _fetch_one(
+    session: Any, url: str, host_sems: dict[str, asyncio.Semaphore], *, as_data_file: bool = False
+) -> FetchResult:
     """Fetch a single URL, holding the per-host politeness semaphore hop by hop.
 
     Content-type routing:
@@ -568,6 +617,10 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
       * text/plain, text/csv → capped raw body.
       * anything else (PDF/binary) — including a missing/empty Content-Type
         header, by design — → ``unsupported_type``, body NOT read.
+
+    ``as_data_file`` reads a file that a page's script loads. Its text comes back whole, for
+    the caller to shorten. Any content type is read except HTML (typically an error page),
+    PDF and media.
 
     Politeness: each hop acquires the semaphore for THAT hop's host around its
     single GET (+ body read on terminal responses) and releases it before
@@ -686,7 +739,7 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                         )
 
                     # 200 OK: route on content type.
-                    if any(ct in content_type for ct in _HTML_CONTENT_TYPES):
+                    if not as_data_file and any(ct in content_type for ct in _HTML_CONTENT_TYPES):
                         body = await read_body_capped(
                             resp,
                             max_bytes=RESOLUTION_SOURCE_MAX_RESPONSE_BYTES,
@@ -701,6 +754,9 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                                 content_type=content_type or None,
                             )
                         extracted = await asyncio.to_thread(_extract_main_text, body, current_url)
+                        unread = await asyncio.to_thread(find_unread_data, body, current_url)
+                        if unread:
+                            logger.info(f"resolution_source unread data on {netloc}: {describe_unread_data(unread)}")
                         # An empty extraction on a 200 OK is a JS-wall (SPA that
                         # rendered client-side, cookie/consent gate, etc.) —
                         # exactly the Tier-2 candidate signal. Treat identically
@@ -713,15 +769,13 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                                 text="",
                                 http_status=status,
                                 content_type=content_type or None,
+                                unread_data=unread,
                             )
                         truncated = _truncate_with_marker(
                             extracted,
                             RESOLUTION_SOURCE_PER_URL_MAX_CHARS,
                             current_url,
                         )
-                        unread = await asyncio.to_thread(find_unread_data, body, current_url)
-                        if unread:
-                            logger.info(f"resolution_source unread data on {netloc}: {describe_unread_data(unread)}")
                         logger.info(f"resolution_source fetched {netloc} (success)")
                         return FetchResult(
                             url=current_url,
@@ -732,9 +786,11 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                             unread_data=unread,
                         )
 
-                    if any(ct in content_type for ct in _JSON_CONTENT_TYPES) or any(
-                        ct in content_type for ct in _RAW_TEXT_CONTENT_TYPES
-                    ):
+                    if as_data_file:
+                        readable = not any(ct in content_type for ct in _NOT_A_DATA_FILE_CONTENT_TYPES)
+                    else:
+                        readable = any(ct in content_type for ct in (*_JSON_CONTENT_TYPES, *_RAW_TEXT_CONTENT_TYPES))
+                    if readable:
                         body = await read_body_capped(
                             resp,
                             max_bytes=RESOLUTION_SOURCE_MAX_RESPONSE_BYTES,
@@ -748,17 +804,14 @@ async def _fetch_one(session: Any, url: str, host_sems: dict[str, asyncio.Semaph
                                 http_status=status,
                                 content_type=content_type or None,
                             )
-                        raw = body.decode("utf-8", errors="replace")
-                        truncated = _truncate_with_marker(
-                            raw,
-                            RESOLUTION_SOURCE_PER_URL_MAX_CHARS,
-                            current_url,
-                        )
+                        text = body.decode("utf-8", errors="replace")
+                        if not as_data_file:
+                            text = _truncate_with_marker(text, RESOLUTION_SOURCE_PER_URL_MAX_CHARS, current_url)
                         logger.info(f"resolution_source fetched {netloc} (success)")
                         return FetchResult(
                             url=current_url,
                             status="success",
-                            text=truncated,
+                            text=text,
                             http_status=status,
                             content_type=content_type or None,
                         )
@@ -837,6 +890,79 @@ async def fetch_resolution_sources(urls: list[str]) -> list[FetchResult]:
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
+def _is_table(address: str) -> bool:
+    return urlparse(address).path.lower().endswith(TABLE_EXTENSIONS)
+
+
+def _data_files_to_open(result: FetchResult) -> list[str]:
+    """The first few readable data files the page requests, tables before JSON.
+
+    Pages also request JSON for menus and translations, and rarely a table for either.
+    """
+    readable = [
+        item.name
+        for item in result.unread_data
+        if item.kind == DATA_FILE
+        and urlparse(item.name).path.lower().endswith(READABLE_EXTENSIONS)
+        and not is_metaculus_self_ref(item.name)
+    ]
+    readable.sort(key=_is_table, reverse=True)
+    return readable[:RESOLUTION_SOURCE_DATA_FILES_PER_PAGE]
+
+
+async def _open_data_file(session: Any, address: str) -> Excerpt | None:
+    # Its own semaphores, not one set for all files: a browser requests a page's files
+    # together, and a file that hangs must not hold up the next one on its host.
+    result = await _fetch_one(session, address, {}, as_data_file=True)
+    if result.status != "success":
+        return None
+    return await asyncio.to_thread(excerpt_data_file, result.text, address, RESOLUTION_SOURCE_DATA_FILE_MAX_CHARS)
+
+
+def _with_data_files(result: FetchResult, opened: dict[str, Excerpt]) -> FetchResult:
+    data_files = {item.name: opened[item.name] for item in result.unread_data if item.name in opened}
+    if not data_files:
+        return result
+    still_unread = [item for item in result.unread_data if item.name not in data_files]
+    if result.status == "js_wall":
+        if not any(_is_table(address) for address in data_files):
+            return result  # JSON alone may be no more than the page's settings
+        # A page that is only a chart has no text of its own, but its data is now in hand.
+        result = replace(result, status="success", text="[The page itself has almost no text.]")
+    return replace(result, data_files=data_files, unread_data=still_unread)
+
+
+async def open_data_files(results: list[FetchResult]) -> list[FetchResult]:
+    """Read the data files that the fetched pages request by name, and add them to ``results``.
+
+    Runs after the pages are in hand and under its own time limit, so that a file which is
+    slow, broken or refused costs nothing but itself: it stays in ``unread_data``, and the
+    page keeps its warning. The addresses come from page content, so they pass through
+    :func:`_fetch_one` and its guard against non-public hosts, as every cited URL does.
+    """
+    named = dict.fromkeys(address for result in results for address in _data_files_to_open(result))
+    addresses = list(named)[:RESOLUTION_SOURCE_DATA_FILES_TOTAL]
+    if not addresses:
+        return results
+
+    async with _get_session() as session:
+        outcomes = await asyncio.gather(
+            *[
+                asyncio.wait_for(_open_data_file(session, address), timeout=RESOLUTION_SOURCE_DATA_FILE_TIMEOUT)
+                for address in addresses
+            ],
+            return_exceptions=True,
+        )
+    opened: dict[str, Excerpt] = {}
+    for address, outcome in zip(addresses, outcomes, strict=True):
+        if isinstance(outcome, Excerpt):
+            opened[address] = outcome
+        else:
+            reason = f" ({type(outcome).__name__})" if isinstance(outcome, BaseException) else ""
+            logger.info(f"resolution_source could not read data file {address}{reason}")
+    return [_with_data_files(result, opened) for result in results]
+
+
 # ---------------------------------------------------------------------------
 # Factory
 # ---------------------------------------------------------------------------
@@ -876,6 +1002,8 @@ def resolution_source_provider(is_benchmarking: bool = False) -> ResearchCallabl
         except asyncio.TimeoutError:
             logger.warning(f"resolution_source: wall-clock timeout after {RESOLUTION_SOURCE_WALL_TIMEOUT}s")
             return ""  # noqa: ASYNC910
+
+        results = await open_data_files(results)
 
         n_fail = sum(1 for r in results if r.status != "success")
         if n_fail:
