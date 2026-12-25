@@ -103,6 +103,8 @@ approval rating, a chart position, a film's second weekend. *No* if a new event 
 reading settles it: a match, an election, an earnings report, an announcement, an opening
 weekend, one day's weather. Claude labelled the open events from the question text alone,
 before any signal was tested. The labels are in `studies/when-research-pays/carry_over.csv`.
+Before the final test this became three labellers and
+[a clearer rule](../../studies/when-research-pays/labelling_rule.md).
 
 **Details fixed on 2026-12-24, before the first run.**
 

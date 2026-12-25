@@ -72,7 +72,37 @@ rule to look good by luck. In the open half:
 | Carries over | 79% (52 to 100) | 106% (76 to 178) | $2.67 |
 | Carries over and models disagree | 75% (51 to 96) | 95% (67 to 170) | $2.19 |
 
+## Changes before the test
+
+Made on 2026-12-25, before any locked result was read. The rule, the test and the verdicts above
+are unchanged. Only the labelling is.
+
+- **Three labellers instead of one:** Claude Opus 5.6, Claude Opus 5.5 and Claude Sonnet 5.6. Each
+  labelled every event separately from the question text. The label used is the one at least two
+  gave.
+- **A clearer labelling rule.** On the open half all three agreed on 92 of 105 events. The other 13
+  were unclear in the original wording: counts over a new period, conditions that may end, and
+  thresholds. [The labelling rule](labelling_rule.md) now has a ruling for each, following what most
+  labellers had said. With it, all three agreed on all 105, which is partly because the rulings were
+  written for those events.
+- **The locked half:** all three agreed on all 115 events, 51 "yes" and 64 "no". At least one labeller
+  marked 8 of them as not clearly settled by the rule. All three are Claude models, so this shows
+  the wording is clear to them, not that people would agree as often.
+- **Groups of related events** were set by one labeller, Opus 5.6, along with its labels.
+
+**The new wording makes the open result look better,** so it is worth knowing why. It moved two open
+events: the count of ships Iran targets became a "no", and the S&P 500's losing streak a "yes".
+Research did more harm on the ships event than on any other. Opus 5.6 had already seen that when it
+wrote the rulings. The other two labellers had not, and both had called it a "no" from the start.
+
+| Open half | Gap between "yes" and "no": market | Real outcomes |
+| --- | --- | --- |
+| First labels (`carry_over.csv`) | 0.054 (0.006 to 0.112) | 0.141 (0.055 to 0.228) |
+| New labels (`labels_open.csv`) | 0.078 (0.032 to 0.140) | 0.175 (0.096 to 0.265) |
+
 ## What the open half showed
+
+These numbers use the first labels.
 
 These results are for choosing a rule. They don't confirm one. Ranges are 95% and resample
 groups of related events.
@@ -115,9 +145,13 @@ Predictions:
 | `download.py` | Fetches pinned versions of the data, checks them, and splits the events by date |
 | `reproduce.py` | Recreates the paper's main table. It reads the locked half, and prints only averages over all 230 events |
 | `reading_list.py` | Picks ten open events to read, with the answers in a separate file |
-| `carry_over.csv` | The "carries over" label for each open event, made from the question text, and its group of related events |
+| `carry_over.csv` | The first "carries over" label for each open event, made from the question text, and its group of related events |
 | `explore.py` | Stage 4: how uneven the benefit is, the five signals and the predictions. Reads the open half only |
 | `test_explore.py` | Checks those measures on made-up events whose answer is known |
+| `labelling_rule.md` | The rule all three labellers followed |
+| `labels_open.csv`, `labels_locked.csv` | Every labeller's label for each event under that rule, and the event's group |
+| `final_test.py` | Stage 6: tests the registered rule. `open` rehearses it, and `locked` runs it once |
+| `test_final_test.py` | Checks the final test on made-up events whose answer is known |
 | `data/` | Everything downloaded or generated. Not committed |
 
 Run them in that order from the repo root, for example

@@ -31,11 +31,11 @@ def distance(tries: np.ndarray, target: np.ndarray) -> float:
     return float(((tries - target) ** 2).sum(axis=1).mean())
 
 
-def load_event(event: dict) -> dict | None:
+def load_event(event: dict, half: str = "open") -> dict | None:
     """One event's forecasts as arrays: cells of (model, date) with both arms usable."""
     prices, strong = as_data(event["metadata"]["crowd_distributions"]), {name_key(m) for m in STRONG}
     found: dict = defaultdict(lambda: {"none": {}, "baseline": {}})
-    for r in rows_in(DATA / "open" / f"{event['event_id']}.json"):
+    for r in rows_in(DATA / half / f"{event['event_id']}.json"):
         model, step = name_key(r["modelName"]), r["stepIndex"]
         if model in strong and r["mode"] == "independent" and r["parseOk"] and has_opinion(prices[step]):
             if set(r["forecast"]) <= set(prices[step]):
