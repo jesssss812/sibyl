@@ -544,7 +544,7 @@ PERPLEXITY_WALL_TIMEOUT: float = 300.0
 # capped; LLM-emitted research is never truncated).
 RESOLUTION_SOURCE_ENABLED_ENV: str = "RESOLUTION_SOURCE_ENABLED"
 RESOLUTION_SOURCE_HTTP_TIMEOUT: float = 20.0  # per-request (probe: 0-2s typical; slack for slow gov sites)
-RESOLUTION_SOURCE_WALL_TIMEOUT: float = 45.0  # hard cap on the whole provider
+RESOLUTION_SOURCE_WALL_TIMEOUT: float = 45.0  # hard cap on fetching the cited pages; data files have their own below
 RESOLUTION_SOURCE_MAX_URLS: int = 5  # 58 URLs / 40 Qs ≈ 1.45 avg; bounds pathological multi-URL Qs
 RESOLUTION_SOURCE_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024  # CISA KEV JSON ~1.5 MB; 5 MiB headroom
 RESOLUTION_SOURCE_PER_URL_MAX_CHARS: int = 6000  # elbow of full-extraction dist (p50=2.2k, p75=5.2k); truncation 48%->21% on 2026-07-09 smoke; ~1.5k tokens/URL
@@ -553,6 +553,14 @@ RESOLUTION_SOURCE_TOTAL_MAX_CHARS: int = (
 )
 RESOLUTION_SOURCE_JS_WALL_MIN_CHARS: int = 100  # 200-OK with < this extracted text == JS wall (FINDINGS)
 RESOLUTION_SOURCE_GLOBAL_CONCURRENCY: int = 5  # TCPConnector limit; per-host serialized separately
+# Data files that a cited page's script loads by name, opened once the pages are read.
+RESOLUTION_SOURCE_DATA_FILES_PER_PAGE: int = 2
+RESOLUTION_SOURCE_DATA_FILES_TOTAL: int = 5  # no more than the connections above, so that none waits for another
+RESOLUTION_SOURCE_DATA_FILE_TIMEOUT: float = 10.0  # bounds the whole step: the files are opened side by side
+RESOLUTION_SOURCE_DATA_FILE_MAX_CHARS: int = 2500  # a season CSV shortens to ~300; CDC's measles JSON is 1.9k whole
+# For all of a question's data files together. Separate from the page text's
+# RESOLUTION_SOURCE_TOTAL_MAX_CHARS, so that a file never pushes out a page the question cites.
+RESOLUTION_SOURCE_DATA_FILES_TOTAL_MAX_CHARS: int = 6000
 
 # --- Gemini Search Provider (Google AI Studio direct SDK) ---
 # Uses google-genai SDK with GoogleSearch grounding tool for first-party Google

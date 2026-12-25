@@ -177,6 +177,11 @@ No router is enabled. Pooled scoring remains pending a versioned definition.
 - Date and conditional questions are skipped as unsupported types. `sibyl/forecasting/bot.py`
 - Re-measure stacking on binary and multiple choice: it was switched off on 2026-05-29 on a tie (p=0.496) with an Opus 4.5 stacker, never re-tested on the current stack. Numeric stays off (median beat stacking on CRPS, p=0.042). `docs/architecture/overview.md`
 - Price Opus 5.5 at `high` against `xhigh` with a paired run: an estimated $0.05–0.10 a question, about $3–6 a round, accuracy effect unknown. `sibyl/config/models.py`
+- A data file that a question cites directly is cut at its first 6,000 characters, so a long one in date order shows its oldest rows; only a file found through a page is shortened to its latest. `sibyl/research/resolution_source.py`
+- Test whether a forecaster uses the opened data file: on the storm question a stated official total worked and a warning that it was missing did not. `sibyl/research/data_file.py`
+- A chart's JSON that keeps its dates apart from its figures (Chart.js: `labels` beside `datasets[].data`) is cut at different places in each, so the latest figure can seem to belong to a later date. Lists in the same object are cut together. `sibyl/research/data_file.py`
+- A cited page that redirects to a malformed address raises `ValueError` out of the page reader and costs the whole section; found in review, not reproduced. `sibyl/research/resolution_source.py`
+- The v2 gap-fill's `fetch` tool reads pages through the same text extraction but neither opens their data files nor warns about them, so it can report a home-made total as a finding. `sibyl/research/agentic/tools.py`
 - `OPENROUTER_API_KEY` had $3.48 left on 2026-10-18; a run without the grant needs about $1.40 per Opus request. `docs/runbooks/operations.md`
 
 ## Repo standardization

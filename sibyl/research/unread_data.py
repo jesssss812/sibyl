@@ -8,10 +8,10 @@ official season total is in a CSV that a script requests: a forecaster given the
 alone added them up, got 355.6 against an official 342.0, and took a threshold of 350 as
 already passed.
 
-This module names what is missing, so that the reader can warn about it. It reports only
-strong signs: a script requesting a data file by name, an embedded dashboard, and an empty
-element whose id says it holds a chart, a table or a total. A page that builds itself from
-an external script without any of these is not caught.
+This module names what is missing, so that the reader can open the data files and warn
+about the rest. It reports only strong signs: a script requesting a data file by name, an
+embedded dashboard, and an empty element whose id says it holds a chart, a table or a
+total. A page that builds itself from an external script without any of these is not caught.
 """
 
 from __future__ import annotations
@@ -70,6 +70,7 @@ _LOADING_RE = re.compile(r"(?:loading|please wait)\W*", re.IGNORECASE)
 
 
 DATA_FILE = "data file"
+REST_OF_DATA_FILE = "the rest of data file"
 EMBEDDED_DASHBOARD = "embedded dashboard"
 EMPTY_SLOT = "empty chart or table"
 
@@ -179,12 +180,17 @@ def describe_unread_data(found: list[UnreadItem]) -> str:
     return "; ".join(named + ([f"{extra} more"] if extra > 0 else []))
 
 
-def unread_data_warning(found: list[UnreadItem]) -> str:
-    """One line telling a forecaster what the page's text leaves out, or ``""``."""
+def unread_data_warning(found: list[UnreadItem], *, below_data_file: bool = False) -> str:
+    """One line telling a forecaster what the page's text leaves out, or ``""``.
+
+    ``below_data_file`` is for a page whose data file is shown above the warning: an empty
+    chart may be drawn from that very file.
+    """
     if not found:
         return ""
+    unless = ", unless the data file above gives it" if below_data_file else ""
     return (
         "[Warning: this page fills in some content with scripts or embedded frames, and that content is "
         f"missing from the text below: {describe_unread_data(found)}. The official total or the latest figure may be "
-        "part of it. Do not treat a number you add up from the rows below as the official one.]"
+        f"part of it{unless}. Do not treat a number you add up from the rows below as the official one.]"
     )
