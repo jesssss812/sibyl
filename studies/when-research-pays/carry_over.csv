@@ -1,0 +1,116 @@
+event_id,title,carries_over,group
+257015,"""Project Hail Mary"" Opening Weekend Box Office",no,hail mary
+256942,"""Reminders of Him"" Opening Weekend Box Office",no,"""Reminders of Him"" Opening Weekend Box Office"
+276608,"""The Super Mario Galaxy Movie"" Opening Weekend Box Office",no,"""The Super Mario Galaxy Movie"" Opening Weekend Box Office"
+293072,2026 Men’s Miami Open Winner,no,2026 Men’s Miami Open Winner
+257265,Aston Villa FC vs. West Ham United FC,no,Aston Villa FC vs. West Ham United FC
+295098,Bayer 04 Leverkusen vs. VfL Wolfsburg,no,Bayer 04 Leverkusen vs. VfL Wolfsburg
+238391,Burnley FC vs. AFC Bournemouth,no,Burnley FC vs. AFC Bournemouth
+238406,Chelsea FC vs. Newcastle United FC,no,Chelsea FC vs. Newcastle United FC
+297465,ESL One Birmingham 2026: Winner,no,ESL One Birmingham 2026: Winner
+255436,FC Barcelona vs. Rayo Vallecano de Madrid,no,FC Barcelona vs. Rayo Vallecano de Madrid
+253457,FC Bayern München vs. 1. FC Union Berlin,no,FC Bayern München vs. 1. FC Union Berlin
+248343,FC Bayern München vs. Atalanta BC,no,FC Bayern München vs. Atalanta BC
+297893,FC Internazionale Milano vs. AS Roma,no,FC Internazionale Milano vs. AS Roma
+322552,Highest temperature in London on April 4?,no,temperature
+322592,Highest temperature in Los Angeles on April 4?,no,temperature
+322565,Highest temperature in Seattle on April 4?,no,temperature
+260843,Japanese Grand Prix: Driver Winner,no,Japanese Grand Prix: Driver Winner
+283325,Kanye West 'BULLY' First Week Album Sales?,no,Kanye West 'BULLY' First Week Album Sales?
+243963,Le Havre Mayoral Election Winner,no,french elections
+264246,Left-Wing Wave in French Mayoral Elections?,no,french elections
+248341,Liverpool FC vs. Galatasaray SK,no,Liverpool FC vs. Galatasaray SK
+240668,Liverpool FC vs. Tottenham Hotspur FC,no,Liverpool FC vs. Tottenham Hotspur FC
+246254,Manchester City FC vs. Real Madrid CF,no,Manchester City FC vs. Real Madrid CF
+240653,Manchester United FC vs. Aston Villa FC,no,Manchester United FC vs. Aston Villa FC
+298680,MicroStrategy announces >1000 BTC purchase March 24-30?,no,microstrategy
+240748,MicroStrategy announces >1000 BTC purchase March 3-9?,no,microstrategy
+248117,Next Toulouse Mayor after municipal election?,no,french elections
+276901,North Korea missile test/launch by March 31?,no,North Korea missile test/launch by March 31?
+246228,PGL Wallachia Season 7: Winner,no,PGL Wallachia Season 7: Winner
+238642,Real Madrid CF vs. Elche CF,no,Real Madrid CF vs. Elche CF
+315652,S&P 500 breaks its losing streak this week?,no,S&P 500 breaks its losing streak this week?
+295118,SC Freiburg vs. FC Bayern München,no,SC Freiburg vs. FC Bayern München
+301265,SSC Napoli vs. AC Milan,no,SSC Napoli vs. AC Milan
+238398,Sunderland AFC vs. Brighton & Hove Albion FC,no,Sunderland AFC vs. Brighton & Hove Albion FC
+248334,Tottenham Hotspur FC vs. Club Atlético de Madrid,no,Tottenham Hotspur FC vs. Club Atlético de Madrid
+243968,Toulon Mayoral Election Winner,no,french elections
+294445,US Lecce vs. Atalanta BC,no,US Lecce vs. Atalanta BC
+251421,Villarreal CF vs. Real Sociedad de Fútbol,no,Villarreal CF vs. Real Sociedad de Fútbol
+240066,What day will the Paradex token launch be?,no,What day will the Paradex token launch be?
+248208,Will Accenture (ACN) beat quarterly earnings?,no,Will Accenture (ACN) beat quarterly earnings?
+261933,Will Alibaba (BABA) beat quarterly earnings?,no,Will Alibaba (BABA) beat quarterly earnings?
+248207,Will FedEx (FDX) beat quarterly earnings?,no,Will FedEx (FDX) beat quarterly earnings?
+286769,Will Lamb Weston Holdings (LW) beat quarterly earnings?,no,Will Lamb Weston Holdings (LW) beat quarterly earnings?
+244414,Will Lululemon Athletica (LULU) beat quarterly earnings?,no,Will Lululemon Athletica (LULU) beat quarterly earnings?
+286770,Will MSC Industrial Direct (MSM) beat quarterly earnings?,no,Will MSC Industrial Direct (MSM) beat quarterly earnings?
+274906,Will Microstrategy announce a Bitcoin purchase March 17-23?,no,microstrategy
+298660,Will Microstrategy announce a Bitcoin purchase March 24-30?,no,microstrategy
+300221,"""Project Hail Mary"" 2nd Weekend Box Office",yes,hail mary
+257006,"""Scream 7"" 3rd Weekend Box Office",yes,scream 7
+242139,"""Scream 7"" Second Weekend Box Office",yes,scream 7
+315166,#1 song on US Spotify this week? (April 3),yes,spotify
+290176,#1 song on US Spotify this week? (March 27),yes,spotify
+310564,Bitcoin price on April 2?,yes,crypto prices week 14
+314284,Bitcoin price on April 3?,yes,crypto prices week 14
+321964,Bitcoin price on April 5?,yes,crypto prices week 14
+325750,Bitcoin price on April 6?,yes,crypto prices week 15
+243883,Bitcoin price on March 10?,yes,crypto prices week 11
+256457,Bitcoin price on March 16?,yes,crypto prices week 12
+261279,Bitcoin price on March 18?,yes,crypto prices week 12
+263374,Bitcoin price on March 19?,yes,crypto prices week 12
+280007,Bitcoin price on March 24?,yes,crypto prices week 13
+283379,Bitcoin price on March 25?,yes,crypto prices week 13
+286709,Bitcoin price on March 26?,yes,crypto prices week 13
+290051,Bitcoin price on March 27?,yes,crypto prices week 13
+296827,Bitcoin price on March 29?,yes,crypto prices week 13
+300282,Bitcoin price on March 30?,yes,crypto prices week 14
+303690,Bitcoin price on March 31?,yes,crypto prices week 14
+251240,"Donald Trump # Truth Social posts March 10 - March 17, 2026?",yes,trump posts
+257220,"Donald Trump # Truth Social posts March 17 - March 24, 2026?",yes,trump posts
+291727,"Donald Trump # Truth Social posts March 24 - March 31, 2026?",yes,trump posts
+242847,"Donald Trump # Truth Social posts March 6 - March 13, 2026?",yes,trump posts
+251243,"Elon Musk # tweets March 10 - March 17, 2026?",yes,musk posts
+257216,"Elon Musk # tweets March 17 - March 24, 2026?",yes,musk posts
+310580,Ethereum price on April 2?,yes,crypto prices week 14
+314296,Ethereum price on April 3?,yes,crypto prices week 14
+318284,Ethereum price on April 4?,yes,crypto prices week 14
+321976,Ethereum price on April 5?,yes,crypto prices week 14
+286721,Ethereum price on March 26?,yes,crypto prices week 13
+290057,Ethereum price on March 27?,yes,crypto prices week 13
+293379,Ethereum price on March 28?,yes,crypto prices week 13
+313995,"Flu Hospitalization Rate Week 12, 2026?",yes,flu
+244241,"Flu Hospitalization Rate Week 9, 2026?",yes,flu
+280856,How many ships will Iran successfully target by March 31?,yes,How many ships will Iran successfully target by March 31?
+291725,"Khamenei # posts March 24 - March 31, 2026?",yes,"Khamenei # posts March 24 - March 31, 2026?"
+250781,NVIDIA (NVDA) closes week of Mar 9 at ___?,yes,stocks week of mar 9
+250783,Netflix (NFLX) closes week of Mar 9 at ___?,yes,stocks week of mar 9
+248006,Number of TSA Passengers March 13?,yes,tsa
+259146,Number of TSA Passengers March 17?,yes,tsa
+300382,Number of TSA Passengers March 28?,yes,tsa
+250787,Opendoor (OPEN) closes week of Mar 9 at ___?,yes,stocks week of mar 9
+244356,QatarEnergy resumes LNG production by March 14?,yes,QatarEnergy resumes LNG production by March 14?
+314065,Trump approval rating on April 3?,yes,approval
+250068,Trump approval rating on March 13?,yes,approval
+290316,Trump approval rating on March 27?,yes,approval
+280784,What will be the top US Netflix show this week?,yes,netflix
+244513,What will be the top global Netflix movie this week?,yes,netflix
+244563,What will be the top global Netflix show this week?,yes,netflix
+280767,What will be the top global Netflix show this week?,yes,netflix
+240053,"Will MicroStrategy announce holding 740k+ BTC by March 31, 2026?",yes,microstrategy
+250156,Will VIX close above 50 by June 30?,yes,Will VIX close above 50 by June 30?
+314308,XRP price on April 3?,yes,crypto prices week 14
+318311,XRP price on April 4?,yes,crypto prices week 14
+259094,XRP price on March 17?,yes,crypto prices week 12
+261313,XRP price on March 18?,yes,crypto prices week 12
+263396,XRP price on March 19?,yes,crypto prices week 12
+241837,Where will Kyler Murray play in 2026-27?,read by Jess,Where will Kyler Murray play in 2026-27?
+324098,Will Microstrategy announce a Bitcoin purchase March 31-April 6?,read by Jess,microstrategy
+298582,AS Monaco FC vs. Olympique de Marseille,read by Jess,AS Monaco FC vs. Olympique de Marseille
+305765,Valencia CF vs. RC Celta de Vigo,read by Jess,Valencia CF vs. RC Celta de Vigo
+303579,Avg. # of ships transiting Strait of Hormuz on April 3?,read by Jess,Avg. # of ships transiting Strait of Hormuz on April 3?
+315174,#1 song on Spotify this week? (April 3),read by Jess,spotify
+283512,U.S. forces seize another oil tanker by March 31?,read by Jess,U.S. forces seize another oil tanker by March 31?
+244470,AWS service disrupted by March 31?,read by Jess,AWS service disrupted by March 31?
+242350,What will Crude Oil (CL) settle at in March?,read by Jess,What will Crude Oil (CL) settle at in March?
+238417,West Ham United FC vs. Manchester City FC,read by Jess,West Ham United FC vs. Manchester City FC

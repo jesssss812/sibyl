@@ -89,6 +89,7 @@ built, so `tests/unit/test_docs_paths.py` does not check the paths they name.
 | [plans/2026-10-01-experiment-funding.md](plans/2026-10-01-experiment-funding.md) | *2026-10-01.* Isolated funding for the OpenRouter experiment grant, kept separate from personal spending. |
 | [plans/2026-10-04-minibench-readiness.md](plans/2026-10-04-minibench-readiness.md) | *2026-10-04.* MiniBench kickoff assessment: what stood between the workflow and a grant-only launch. |
 | [plans/2026-10-05-grant-billing-handoff.md](plans/2026-10-05-grant-billing-handoff.md) | *2026-10-05.* Grant billing review: what was already fixed, and what new evidence answered. |
+| [plans/2026-12-22-where-research-pays.md](plans/2026-12-22-where-research-pays.md) | *2026-12-22.* Two linked experiments: where paying for research helps (public Forecast-Dojo data), and whether gap-fill changed sibyl's October forecasts. |
 
 ---
 
