@@ -6,8 +6,8 @@ where that money helps, and whether a cheap look beforehand can tell you.
 **Plan:** the claims, measures, rules and stages are in
 [the plan](../../docs/plans/2026-12-22-where-research-pays.md), experiment A.
 
-**Status (2026-12-25):** stages 1 to 6 are done. The registered rule failed its final test.
-Stage 7, the write-up, is next.
+**Status (2026-12-25):** all seven stages are done. The registered rule failed its final test. The
+[two-page write-up](../README.md) covers this study and the gap-fill one.
 
 ## Final test
 
@@ -49,7 +49,7 @@ results of this one.
   (66% to 95%).
 - **What it would cost:** researching only where disagreement is above 0.02, the cut-off fixed
   before the test, keeps 84% of the locked half's market benefit (67% to 94%) for 61% of the cost,
-  if five models forecast every question.
+  if five models forecast every question. `chart.py` prints these numbers.
 - **It is not confirmed.** It wasn't the registered rule, and all five signals have now been checked
   on the locked half. It needs events nobody has looked at.
 - **Three open-half findings repeated.** The benefit is uneven: the top tenth of events holds 46%
@@ -200,6 +200,8 @@ Predictions:
 | `final_test.py` | Stage 6: tests the registered rule. `open` rehearses it, and `locked` runs it once |
 | `final_test_result.txt` | What the final test printed. The test refuses to run again while this file exists |
 | `test_final_test.py` | Checks the final test on made-up events whose answer is known |
+| `chart.py` | Stage 7: draws the write-up's chart, after checking that it reproduces `final_test_result.txt` |
+| `benefit_against_cost.png` | The chart |
 | `data/` | Everything downloaded or generated. Not committed |
 
 Run them in that order from the repo root, for example
