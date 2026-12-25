@@ -6,11 +6,71 @@ where that money helps, and whether a cheap look beforehand can tell you.
 **Plan:** the claims, measures, rules and stages are in
 [the plan](../../docs/plans/2026-12-22-where-research-pays.md), experiment A.
 
-**Status (2026-12-24):** stages 1 to 4 are done. Stage 5, choosing one rule, is next. The
-locked half has not been used to look for signals.
+**Status (2026-12-24):** stages 1 to 5 are done. Stage 6, the final test, is next. The locked
+half has not been used to look for signals.
 
-**Registered rule:** none yet. The later half of the events stays locked until one is
-written here.
+## Registered rule
+
+Written on 2026-12-24, before the locked half was labelled or tested. Nothing in this section
+changes after that.
+
+**The rule: pay for research only when the latest reported state would mostly carry over to
+the answer.** That means the question asks about something with an already published value,
+rank, count or status, read a little later. The signal is Jess's, from the reading in stage 3.
+
+**How it will be tested**
+
+1. Claude labels every locked event yes or no from its question text alone, using the
+   labelling rule in the plan. The same kind of question gets the same label as in the open
+   half. Related events are grouped at the same time.
+2. The labels are saved before any locked result is read.
+3. The test compares the average benefit of "yes" events with that of "no" events, on
+   distance to the market and on real outcomes. Benefit uses all four tries.
+4. The 95% ranges resample groups of related events 10,000 times.
+
+The plan describes comparing the top half with the bottom half. This signal only says yes or
+no, so the test compares those two groups instead.
+
+**What would prove it wrong**
+
+| Result | Verdict |
+| --- | --- |
+| "Yes" events gain more on both measures, with both ranges above zero | The rule holds |
+| Only the market range is above zero | Promising, not confirmed |
+| Anything else | The rule fails |
+
+"Better than uncertainty" is claimed only if the range for that difference is also above zero.
+The result is reported whatever it says.
+
+**What to expect.** In the open half, "yes" events gained more by 0.054 on distance to the
+market (0.006 to 0.112) and 0.141 on real outcomes (0.055 to 0.228). If the locked half looked
+the same, the rule would hold about 60% of the time. The true chance is probably lower, because
+this was the best of five signals on the data used to choose it.
+
+### Second question
+
+**Does also requiring the models to disagree keep nearly as much benefit for less money?** This
+has no pass mark, and it can't change the verdict above.
+
+- **The combined rule:** research only if the event is a "yes" *and* the models disagree by
+  more than 0.02. Disagreement comes from one forecast without research from each of the five
+  models. It is the squared distance of each from their average, summed over the options, then
+  averaged over the models and the event's dates.
+- **Why 0.02:** it is the middle value over the 105 open events, rounded. It stays fixed.
+- **What will be reported:** the benefit kept on both measures and the cost per forecast, next
+  to the main rule's, with a 95% range for each difference. Each of the four tries takes a turn
+  as the check, and the benefit uses the other three.
+- **Cost** assumes all five models forecast every question, so they share the cost of the
+  check. With only one forecast per question, the check costs more than it saves.
+
+This combination was found after seeing the open results, so it is more likely than the main
+rule to look good by luck. In the open half:
+
+| Rule | Benefit kept: market | Real outcomes | Cost per forecast |
+| --- | --- | --- | --- |
+| Always research | 100% | 100% | $4.30 |
+| Carries over | 79% (52 to 100) | 106% (76 to 178) | $2.67 |
+| Carries over and models disagree | 75% (51 to 96) | 95% (67 to 170) | $2.19 |
 
 ## What the open half showed
 

@@ -1,6 +1,6 @@
 # Where research money pays off: two experiments
 
-*2026-12-22, updated 2026-12-24 after experiment B ran and A's open half was explored.* The plan for two linked studies. Current status is in each study's README.
+*2026-12-22, updated 2026-12-24 after experiment B ran and A's rule was registered.* The plan for two linked studies. Current status is in each study's README.
 
 ## The idea
 
@@ -78,7 +78,7 @@ forecast. One that needs a single model is much cheaper.
 | 2. Split | Done | 115 open, 115 locked, by date | Fixed |
 | 3. Read | Done | Jess guesses on ten events whether research helped, and say why, then check | Reasons become candidate signals |
 | 4. Explore | Done | Test claim 1, then compare signals, on the open half only | If the benefit is even, stop: that is the finding |
-| 5. Commit | Both | Write one rule, and what would prove it wrong, in the study's README | If no signal beats chance, stop and report that |
+| 5. Commit | Done | Write one rule, and what would prove it wrong, in the study's README | If no signal beats chance, stop and report that |
 | 6. Final test | Claude | Run the rule once on the locked half | Reported whatever it says |
 | 7. Publish | Both | One chart of accuracy against money spent, two pages, and the code | Jess reviews before anything is public |
 
@@ -132,10 +132,13 @@ before any signal was tested. The labels are in `studies/when-research-pays/carr
 5. *Some research hurts reliably.* Events where research moved forecasts away from the market
    on tries 1 and 2 are still worse, on average, on tries 3 and 4.
 
-**Stage 6.** The rule passes only if the top half by the signal gained more than the bottom
-half on **both** distance to the market and real outcomes, with each 95% range above zero.
-If only the market measure passes, the result is "promising, not confirmed". "Better than
-uncertainty" is claimed only if the range for that difference is also above zero.
+**Stage 6.** The registered rule and its test are in
+[the study's README](../../studies/when-research-pays/README.md). The chosen signal only says
+yes or no, so "yes" and "no" events take the place of the two halves described here. The rule
+passes only if the top half by the signal gained more than the bottom half on **both** distance
+to the market and real outcomes, with each 95% range above zero. If only the market measure
+passes, the result is "promising, not confirmed". "Better than uncertainty" is claimed only if
+the range for that difference is also above zero.
 
 **Power.** By a rough estimate, stage 6 has about an 80% chance of confirming a signal
 whose top half holds 75% of the benefit, and about 40% if it holds 65%.
@@ -215,8 +218,8 @@ repeated forecasts vary by 2 to 4 points, and about 70% of the time when they va
 
 ## Order of work
 
-1. **Done:** A's stages 1 to 4, and B's runs.
-2. **Next:** agree on one rule for A (stage 5) and run the final test (stage 6).
+1. **Done:** A's stages 1 to 5, and B's runs.
+2. **Next:** run A's final test (stage 6).
 3. **Last:** write up both together, with A's chart at the top of the project README.
 
 Trying the rule inside sibyl on a new MiniBench round comes later, only if A's rule holds,
