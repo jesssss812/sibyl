@@ -1,0 +1,18 @@
+locked half
+115 events: 51 yes, 64 no
+
+MAIN TEST
+  distance to the market: yes 0.143, no 0.080, gap 0.063 (-0.017 to 0.143)
+  real outcomes: yes 0.181, no 0.161, gap 0.020 (-0.096 to 0.149)
+  VERDICT: THE RULE FAILS
+
+AGAINST UNCERTAINTY (share held by the top half)
+  distance to the market: rule 63% (47 to 79), uncertainty 59% (40 to 75), difference 4% (-13 to 26)
+  real outcomes: rule 53% (38 to 70), uncertainty 53% (35 to 68), difference 0% (-13 to 19)
+  Better than uncertainty: not shown
+
+SECOND QUESTION (no pass mark)
+  always research      researched 115.0, market 100% (100 to 100), outcomes 100% (100 to 100), $3.99 (3.63 to 4.37) a forecast
+  carries over         researched  51.0, market 59% (33 to 82), outcomes 47% (22 to 75), $2.22 (1.42 to 2.98) a forecast
+  and models disagree  researched  38.0, market 56% (30 to 79), outcomes 46% (22 to 73), $1.80 (1.07 to 2.54) a forecast
+  second minus first: market -3% (-8 to -0), outcomes -1% (-6 to 3), $-0.42 (-1.04 to 0.01)

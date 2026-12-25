@@ -6,8 +6,55 @@ where that money helps, and whether a cheap look beforehand can tell you.
 **Plan:** the claims, measures, rules and stages are in
 [the plan](../../docs/plans/2026-12-22-where-research-pays.md), experiment A.
 
-**Status (2026-12-24):** stages 1 to 5 are done. Stage 6, the final test, is next. The locked
-half has not been used to look for signals.
+**Status (2026-12-25):** stages 1 to 6 are done. The registered rule failed its final test.
+Stage 7, the write-up, is next.
+
+## Final test
+
+**The rule failed.** On the 115 locked events, "yes" events gained more from research than "no"
+events, but not by enough to rule out luck on either measure. The test was run once, on 2026-12-25,
+after the rule, labels and code were public. The full output is in `final_test_result.txt`.
+
+| Average benefit | "Yes" (51) | "No" (64) | Gap | Needed |
+| --- | --- | --- | --- | --- |
+| Distance to the market | 0.143 | 0.080 | 0.063 (-0.017 to 0.143) | Range above zero |
+| Real outcomes | 0.181 | 0.161 | 0.020 (-0.096 to 0.149) | Range above zero |
+
+- **Following the rule would have saved money but lost too much.** It keeps 59% of the market
+  benefit (33% to 82%) and 47% on real outcomes (22% to 75%), for 56% of the cost. Choosing
+  events at random would do about as well for the money.
+- **It is no better than uncertainty.** The top half by the rule holds 63% of the market benefit,
+  against 59% by uncertainty.
+- **Second question:** also requiring the models to disagree costs less, $1.80 a forecast against
+  $2.22. It keeps about the same benefit: 3 points less on the market (0 to 8 less) and 1 point less
+  on real outcomes (6 less to 3 more).
+
+### What we noticed afterwards
+
+These come from looking at the locked half after the test. They are ideas for a new test, not
+results of this one.
+
+- **Why it failed:** "no" events gained 0.014 in the open half and 0.080 in the locked half. Four
+  questions on Bulgaria's election added the most, averaging 0.420. A likely reason is that
+  research helps wherever the news already holds the answer. That includes polls before an
+  election, not only a published number.
+- **Jess's rulings would not have changed the verdict.** After the test, Jess ruled on the 8 locked
+  events a labeller had marked unclear, agreeing with the label used on 6. The other two, the days
+  Claude goes down in April and whether Sheila Cherfilus-McCormick leaves office, would move from
+  "yes" to "no". The gap would then be 0.057 on the market (-0.025 to 0.138) and 0.009 on real
+  outcomes (-0.110 to 0.139). The registered labels and result stay as they were.
+- **Disagreement between models held up.** It was one of the five signals compared on the open half.
+  The top half of events by disagreement holds 74% of the market benefit in the open half (52% to
+  94%) and 83% in the locked half (68% to 93%). On real outcomes it holds 69% (43% to 105%) and 81%
+  (66% to 95%).
+- **What it would cost:** researching only where disagreement is above 0.02, the cut-off fixed
+  before the test, keeps 84% of the locked half's market benefit (67% to 94%) for 61% of the cost,
+  if five models forecast every question.
+- **It is not confirmed.** It wasn't the registered rule, and all five signals have now been checked
+  on the locked half. It needs events nobody has looked at.
+- **Three open-half findings repeated.** The benefit is uneven: the top tenth of events holds 46%
+  (36% to 57%). Big moves were earned: gain divided by squared move is 1.40 on real outcomes (1.10
+  to 1.73). Some research hurts: 22 of 115 events were worse on both halves of the tries.
 
 ## Registered rule
 
@@ -151,6 +198,7 @@ Predictions:
 | `labelling_rule.md` | The rule all three labellers followed |
 | `labels_open.csv`, `labels_locked.csv` | Every labeller's label for each event under that rule, and the event's group |
 | `final_test.py` | Stage 6: tests the registered rule. `open` rehearses it, and `locked` runs it once |
+| `final_test_result.txt` | What the final test printed. The test refuses to run again while this file exists |
 | `test_final_test.py` | Checks the final test on made-up events whose answer is known |
 | `data/` | Everything downloaded or generated. Not committed |
 

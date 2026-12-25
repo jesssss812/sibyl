@@ -1,6 +1,6 @@
 # Where research money pays off: two experiments
 
-*2026-12-22, updated 2026-12-24 after experiment B ran and A's rule was registered.* The plan for two linked studies. Current status is in each study's README.
+*2026-12-22, updated 2026-12-24 after experiment B ran and A's final test was run.* The plan for two linked studies. Current status is in each study's README.
 
 ## The idea
 
@@ -79,7 +79,7 @@ forecast. One that needs a single model is much cheaper.
 | 3. Read | Done | Jess guesses on ten events whether research helped, and say why, then check | Reasons become candidate signals |
 | 4. Explore | Done | Test claim 1, then compare signals, on the open half only | If the benefit is even, stop: that is the finding |
 | 5. Commit | Done | Write one rule, and what would prove it wrong, in the study's README | If no signal beats chance, stop and report that |
-| 6. Final test | Claude | Run the rule once on the locked half | Reported whatever it says |
+| 6. Final test | Done | Run the rule once on the locked half | Reported whatever it says |
 | 7. Publish | Both | One chart of accuracy against money spent, two pages, and the code | Jess reviews before anything is public |
 
 **Stage 4, claim 1.** Rank events by benefit using tries 1 and 2, then measure how much of
@@ -220,9 +220,8 @@ repeated forecasts vary by 2 to 4 points, and about 70% of the time when they va
 
 ## Order of work
 
-1. **Done:** A's stages 1 to 5, and B's runs.
-2. **Next:** run A's final test (stage 6).
-3. **Last:** write up both together, with A's chart at the top of the project README.
+1. **Done:** A's stages 1 to 6, and B's runs. A's rule failed its final test.
+2. **Last:** write up both together, with A's chart at the top of the project README.
 
 Trying the rule inside sibyl on a new MiniBench round comes later, only if A's rule holds,
 and needs its own go.
