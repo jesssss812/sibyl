@@ -222,7 +222,7 @@ repeated forecasts vary by 2 to 4 points, and about 70% of the time when they va
 
 1. **Done:** A's stages 1 to 6, and B's runs. A's rule failed its final test.
 2. **Done:** [both written up together](../../studies/README.md).
-3. **Last:** put A's chart at the top of the project README.
+3. **Done:** A's chart is at the top of [the project README](../../README.md).
 
 Trying the rule inside sibyl on a new MiniBench round comes later, only if A's rule holds,
 and needs its own go.
