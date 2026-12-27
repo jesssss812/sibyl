@@ -13,7 +13,7 @@ nobody can know yet, and research spent there is wasted.
 | Question | On which questions does paying for research help, and can a cheap look tell you beforehand? | Did sibyl's most expensive research step move its October forecasts? |
 | Level | Choosing between questions | Choosing between steps on one question |
 | Data | Forecast-Dojo: 230 public prediction-market events | Sibyl's 23 yes/no questions from the October 2026 MiniBench round, then its 30 number questions |
-| New model calls | None | 288 |
+| New model calls | No forecasts. Three Claude models labelled the events | 288 |
 | Cost | $0 | About $17.50, already spent |
 | Files | `studies/when-research-pays/` | `studies/gap-fill-replay/` |
 | Can show | Where research helped, and whether a rule finds those questions on unseen events | Whether the step was wasted on these questions |
@@ -206,7 +206,7 @@ repeated forecasts vary by 2 to 4 points, and about 70% of the time when they va
 
 - Expected cost is $7.84, or $9.54 if every answer is as long as October's longest. The run
   stops before passing a limit set when it starts; the suggested limit is $10.
-- Jess approved every run and chose the Metaculus grant key. They cost $7.78 (yes/no),
+- Jess approved every run. They cost $7.78 (yes/no),
   $7.25 (number), $1.94 (hurricane) and $0.51 (the hurricane page with a warning added). The
   results are in the study's README.
 - Any further paid run, including the control, needs its own go.
