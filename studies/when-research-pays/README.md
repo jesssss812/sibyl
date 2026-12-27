@@ -199,10 +199,18 @@ Predictions:
 | `labels_open.csv`, `labels_locked.csv` | Every labeller's label for each event under that rule, and the event's group |
 | `final_test.py` | Stage 6: tests the registered rule. `open` rehearses it, and `locked` runs it once |
 | `final_test_result.txt` | What the final test printed. The test refuses to run again while this file exists |
-| `test_final_test.py` | Checks the final test on made-up events whose answer is known |
+| `test_final_test.py`, `test_reproduce.py` | Check the final test and the paper comparison in the same way |
+| `made_up.py`, `conftest.py` | The made-up events, and the guard that keeps these tests off the network |
 | `data/` | Everything downloaded or generated. Not committed |
 
 Run them in that order from the repo root, for example
-`python studies/when-research-pays/download.py`.
+`python studies/when-research-pays/download.py`. Everything is free. To run the tests:
+
+```bash
+uv run pytest studies/when-research-pays
+```
+
+`make test` does not run them: a finished study should not hold back changes to the bot. The
+labellers' prompts and full answers are not in the repo, only the labels they gave.
 
 Data: [Forecast-Dojo](https://arxiv.org/abs/2609.28876), CC-BY-4.0.

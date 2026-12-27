@@ -1,12 +1,18 @@
 """Checks of the final test on made-up events whose answer is known. No data needed."""
 
+from collections.abc import Callable
+from pathlib import Path
+
+import final_test
 import numpy as np
 import pytest
-from explore import resamples
-from final_test import CUT, LABELLERS, disagreement, gap, majority, report, verdict
+from explore import load_event, resamples
+from final_test import CUT, LABELLERS, costs, disagreement, gap, main, majority, report, verdict
+from made_up import question, row, rows
 
+# MAYBE is above zero for about 80% of its draws, so only a 95% range turns it down.
 SURELY, MAYBE, NEVER = (np.array([mid, *np.linspace(low, high, 1000)]) for mid, low, high in
-                        ((0.2, 0.1, 0.3), (0.1, -0.1, 0.3), (-0.2, -0.3, -0.1)))  # fmt: skip
+                        ((0.2, 0.1, 0.3), (0.1, -0.08, 0.3), (-0.2, -0.3, -0.1)))  # fmt: skip
 
 
 def test_verdicts_match_the_table_in_the_readme():
@@ -46,8 +52,8 @@ def made_up(gain_yes: float, gain_no: float, rng: np.random.Generator, n: int = 
         yes = i % 2 == 0
         got = {k: (gain_yes if yes else gain_no) + rng.normal(0, 0.1) for k in ("market", "outcome")}
         got |= {"uncertainty": rng.random()}
-        events.append({"yes": yes, "group": str(i), "all": got, "half": [got, got], "usd": {"none": 1.0, "baseline": 10.0, "every": 5.0},
-                       "checks": [got | {"apart": CUT * 2 if i % 4 == 0 else 0.0}] * 4})  # fmt: skip
+        events.append({"yes": yes, "group": str(i), "all": got, "half": [got, got], "usd": {"none": 1.0, "baseline": 10.0, "every": 2.5},
+                       "checks": [got | {"apart": CUT * (2 if i % 4 == 0 else 0.5)}] * 4})  # fmt: skip
     return events
 
 
@@ -66,4 +72,56 @@ def test_a_signal_that_works_passes_and_one_that_does_not_fails():
 def test_costs_of_the_two_rules():
     out = lines_for(0.2, 0.0)
     assert "$5.50 (" in out  # half the events researched: (10 + 1) / 2
-    assert "$3.50 (" in out  # a quarter researched after a $1 check: 1/4 x 11 + 1/4 x 1 + 1/2 x 1
+    # A quarter researched after a $0.50 check, and the rest pay $1 in all: 1/4 x 10.50 + 3/4 x 1.
+    assert "$3.38 (" in out
+
+
+def test_benefit_kept_can_pass_100_percent_when_research_hurt_some_events():
+    line = next(x for x in lines_for(0.2, -0.1).splitlines() if x.startswith("  carries over"))
+    assert 150 < float(line.split("market ")[1].split("%")[0]) < 250
+
+
+def test_better_than_uncertainty_is_claimed_only_when_it_is():
+    assert "Better than uncertainty: yes" in lines_for(0.2, 0.0)
+    assert "Better than uncertainty: not shown" in lines_for(0.1, 0.1)
+
+
+def test_costs_average_each_kind_of_forecast_and_add_up_the_check(study: Callable[..., Path]):
+    saved = rows(lambda *_: 0.5, lambda *_: 1.0)
+    for r in saved:
+        r["usdTotal"] = (
+            {"GPT-5.5": 0.6}.get(r["modelName"], 0.1) if r["retrieval"] == "none" else 2.0 + r["rolloutIndex"]
+        )
+    saved.append(row("GPT-5.5", "none", 0, 0.5, mode="sequential", usdTotal=99.0))
+    study("open", {"1": ("yes", saved)})
+    event = load_event(question("1"))
+    assert event
+    got = costs(event, "open")
+    assert np.isclose(got["none"], 0.2) and np.isclose(got["baseline"], 3.5) and np.isclose(got["every"], 1.0)
+
+
+def test_the_try_that_checks_disagreement_never_measures_the_benefit(study: Callable[..., Path], capsys):
+    # On try 0 the models disagree and research helps. On the others they agree and it does nothing.
+    lucky = rows(lambda i, t: i / 4 if t == 0 else 0.5, lambda i, t: 1.0 if t == 0 else 0.5)
+    steady = rows(lambda *_: 0.5, lambda *_: 0.5)
+    study("open", {"1": ("yes", lucky), "2": ("no", steady)})
+    main("open")
+    line = next(x for x in capsys.readouterr().out.splitlines() if "and models disagree" in x)
+    assert "researched   0.2" in line and "market 0% " in line
+
+
+def test_the_locked_half_is_used_once_and_only_with_every_label(study: Callable[..., Path]):
+    helped = rows(lambda *_: 0.5, lambda *_: 1.0)
+    folder = study("locked", {"1": ("yes", helped), "2": ("no", helped)})
+    labels = final_test.LABELS["locked"]
+    complete = labels.read_text()
+    labels.write_text("\n".join(complete.splitlines()[:-1]))
+    with pytest.raises(SystemExit, match="does not cover"):
+        main("locked")
+    assert not (folder / "result.txt").exists()
+    labels.write_text(complete)
+    main("locked")
+    first = (folder / "result.txt").read_text()
+    with pytest.raises(SystemExit, match="has been used"):
+        main("locked")
+    assert (folder / "result.txt").read_text() == first

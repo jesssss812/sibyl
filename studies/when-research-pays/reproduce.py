@@ -55,7 +55,7 @@ def rows_in(path: Path) -> list[dict]:
 def main() -> None:
     questions = {str(q["event_id"]): q for q in map(json.loads, (DATA / "questions.jsonl").read_text().splitlines())}
     stored, mine, unusable, off = defaultdict(list), defaultdict(list), defaultdict(int), 0
-    for path in sorted(DATA.glob("*/*.json")):
+    for path in sorted(p for half in ("open", "locked") for p in (DATA / half).glob("*.json")):
         for r in rows_in(path):
             key = (name_key(r["modelName"]), r["retrieval"], r["mode"])
             stored[key].append(r["brier"])
