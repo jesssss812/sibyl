@@ -6,8 +6,8 @@ where that money helps, and whether a cheap look beforehand can tell you.
 **Plan:** the claims, measures, rules and stages are in
 [the plan](../../docs/plans/2026-12-22-where-research-pays.md), experiment A.
 
-**Status (2026-12-25):** stages 1 to 6 are done. The registered rule failed its final test.
-Stage 7, the write-up, is next.
+**Status (2026-12-27):** all seven stages are done. The registered rule failed its final test. The
+[write-up](../README.md) covers this study and the gap-fill one.
 
 ## Final test
 
@@ -250,7 +250,9 @@ measures on all the answers.
 | `final_test_result.txt` | What the final test printed. The test refuses to run again while this file exists |
 | `test_final_test.py`, `test_afterwards.py`, `test_reproduce.py` | Check the final test, the later numbers and the paper comparison in the same way |
 | `made_up.py`, `conftest.py` | The made-up events, and the guard that keeps these tests off the network |
-| `afterwards.py` | What the final test led us to notice, and the first-label numbers the rule was registered with. It stops unless it reproduces `final_test_result.txt` |
+| `afterwards.py` | What the final test led us to notice, and the first-label numbers the rule was registered with |
+| `chart.py` | Stage 7: draws the write-up's chart. It and `afterwards.py` stop unless they reproduce `final_test_result.txt` |
+| `benefit_against_cost.png` | The chart |
 | `data/` | Everything downloaded or generated. Not committed |
 
 Run them in that order from the repo root, for example
