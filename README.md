@@ -4,6 +4,29 @@ A forecasting bot for [Metaculus](https://www.metaculus.com/). It fetches open q
 researches them, asks an ensemble of models for a forecast, aggregates the answers, and
 publishes a prediction with its reasoning.
 
+## When is research worth paying for?
+
+An AI forecaster can answer a question straight away for about $0.25, or research it first for
+about $4. sibyl runs on a small budget, so I wanted to know where that $4 makes a difference, and
+whether you can tell before paying it. I tested this on 230 prediction-market events, using AI
+forecasts published by [Forecast-Dojo](https://arxiv.org/abs/2609.28876).
+
+![Share of research's benefit kept against the cost of a forecast. The registered rule sits close to the line for choosing at random on both measures. Researching where models disagree sits above it.](studies/when-research-pays/benefit_against_cost.png)
+
+- **The benefit is uneven.** Research helps a lot on a few questions and little on most. It makes
+  some forecasts worse.
+- **My rule for finding those questions failed.** I published it before testing it on 115 later
+  events (the "registered rule" in the chart). It didn't clearly beat choosing at random.
+- **One lead is worth testing next.** Research paid off more where several models disagreed before
+  doing any. I only checked this after the test, so it isn't confirmed, and it only saves money if
+  you run several models anyway.
+
+A second study replayed one expensive step in sibyl itself, the extra searches it pays for after its
+first round of research. They did move forecasts, but mostly on a few questions. Whether they made
+them more accurate is still untested.
+
+**[Read the short write-up of both studies](studies/README.md)**
+
 ## Attribution
 
 sibyl is a fork of [nostreambot](https://github.com/No-Stream/metaculus-bot) by
@@ -73,6 +96,7 @@ status. Production runs still go red on a dropped forecaster.
 ## Where to look next
 
 - [docs/README.md](docs/README.md) — the documentation index.
+- [studies/README.md](studies/README.md) — the research studies, with code and results.
 - [AGENTS.md](AGENTS.md) — the always-true rules, for humans and coding agents alike.
 - [docs/architecture/overview.md](docs/architecture/overview.md) — how a forecast is actually produced.
 - [docs/runbooks/operations.md](docs/runbooks/operations.md) — running it, and what the telemetry means.
